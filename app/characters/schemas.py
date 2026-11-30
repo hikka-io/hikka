@@ -2,8 +2,11 @@ from app.common.schemas.anime import AnimeResponseWithWatch
 from app.common.schemas.manga import MangaResponseWithRead
 from app.common.schemas.novel import NovelResponseWithRead
 from app.common.schemas.character import CharacterResponse
+from app.edit.character.schemas import CharacterDetailArgs
 from app.common.schemas.person import PersonResponse
+from app.common.schemas import MediaTypeEnum
 from pydantic import Field
+from typing import Any
 
 from app.schemas import (
     PaginationResponse,
@@ -16,12 +19,57 @@ class CharacterFullResponse(CharacterResponse):
     description_ua: str | None = Field(examples=["..."])
 
 
-class CharacterCountResponse(CharacterFullResponse, CustomModel):
+class CharacterInfoMediaResponse(CustomModel):
+    type: MediaTypeEnum
+    spoiler: bool
+    title: str
+    url: str
+
+
+class CharacterInfoExternalResponse(CustomModel):
+    text: str
+    url: str
+
+
+class CharacterInfoRelationResponse(CustomModel):
+    character: CharacterResponse
+    character_role: str
+    related_role: str
+    spoiler: bool
+    derived: bool
+
+
+class CharacterInfoAppearanceResponse(CustomModel):
+    appearance_note: str | None
+    title_original: str | None
+    title_ua: str | None
+    title_en: str | None
+    data_type: str
+    image: str | None
+    slug: str
+
+
+class CharacterInfoVoiceResponse(CustomModel):
+    person: PersonResponse
+    language: str
+
+
+class CharacterInfoResponse(CharacterFullResponse, CustomModel):
     comments_count: int
     voices_count: int
     anime_count: int
     manga_count: int
     novel_count: int
+    voice_actors: list[CharacterInfoVoiceResponse]
+    relations: list[CharacterInfoRelationResponse]
+    article: list[dict[str, Any]] | None
+    first_anime_appearance: CharacterInfoAppearanceResponse | None
+    first_manga_appearance: CharacterInfoAppearanceResponse | None
+    first_novel_appearance: CharacterInfoAppearanceResponse | None
+    media: list[CharacterInfoMediaResponse]
+    spoiler_names: list[str]
+    details: list[CharacterDetailArgs]
+    external: list[CharacterInfoExternalResponse]
 
 
 class CharacterVoiceResponse(CustomModel):

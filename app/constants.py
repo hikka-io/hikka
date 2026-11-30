@@ -170,6 +170,29 @@ EDIT_ACCEPTED = "accepted"
 EDIT_DENIED = "denied"
 EDIT_CLOSED = "closed"
 
+# Statuses for changes in the character edits
+DIFF_UNCHANGED = "unchanged"
+DIFF_CHANGED = "changed"
+DIFF_REMOVED = "removed"
+DIFF_ADDED = "added"
+
+# Validation of character extended information fields
+MAX_CHARACTER_RELATIONS = 20
+MAX_CHARACTER_EXTERNAL_MEDIA = 20
+MAX_CHARACTER_DETAILS = 50
+MAX_CHARACTER_IMAGES = 20
+MAX_CHARACTER_EXTERNAL_LINKS = 20
+
+# Fields which are stored directly in the character
+CHARACTER_BASE_FIELDS = [
+    "description_ua",
+    "spoiler_names",
+    "synonyms",
+    "name_ja",
+    "name_en",
+    "name_ua",
+]
+
 # Special stub for feed filter since some articles may not have any content
 NO_CONTENT = "no_content"
 
@@ -544,6 +567,10 @@ ROLES = {
 UPLOAD_AVATAR = "avatar"
 UPLOAD_COVER = "cover"
 UPLOAD_ATTACHMENT = "attachment"
+
+# Media types, everything except images is stored outside of our servers
+MEDIA_YOUTUBE = "youtube"
+MEDIA_IMAGE = "image"
 
 # Todo types
 TODO_SYNOPSIS_UA = "synopsis_ua"

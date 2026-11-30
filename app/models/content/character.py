@@ -1,13 +1,23 @@
-from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import query_expression
-from sqlalchemy.orm import mapped_column
-from sqlalchemy.orm import relationship
-from sqlalchemy.orm import Mapped
+from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime
-from sqlalchemy import Index
-from sqlalchemy import text
 from ..base import Base
+
+from sqlalchemy.orm import (
+    query_expression,
+    mapped_column,
+    relationship,
+    Mapped,
+)
+
+from sqlalchemy import (
+    UniqueConstraint,
+    CheckConstraint,
+    ForeignKey,
+    String,
+    Index,
+    text,
+)
 
 from ..mixins import (
     NeedsSearchUpdateMixin,
@@ -50,15 +60,82 @@ class Character(
 
     favourite_created: Mapped[datetime] = query_expression()
 
+    # Fallback description format: plain text with the markdown notation 
     description_ua: Mapped[str] = mapped_column(nullable=True)
 
+    # Rich-text document, main source of the character description
+    article: Mapped[list] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
+
+    spoiler_names: Mapped[list] = mapped_column(
+        JSONB, default=[], server_default="[]"
+    )
+
+    # List of freeform key-value pairs: age, height, gender, etc.
+    details: Mapped[list] = mapped_column(
+        JSONB, default=[], server_default="[]"
+    )
+
+    # Unordered list of links to other sites: wiki, forum, etc.
+    external: Mapped[list] = mapped_column(
+        JSONB, default=[], server_default="[]"
+    )
+
     orphan: Mapped[bool] = mapped_column(default=False)
+
+    first_anime_appearance_id = mapped_column(
+        ForeignKey("service_content_anime.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    first_manga_appearance_id = mapped_column(
+        ForeignKey("service_content_manga.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    first_novel_appearance_id = mapped_column(
+        ForeignKey("service_content_novel.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    # Where exactly character appears: number or name of episode, chapter, etc.
+    first_anime_appearance_note: Mapped[str] = mapped_column(nullable=True)
+    first_manga_appearance_note: Mapped[str] = mapped_column(nullable=True)
+    first_novel_appearance_note: Mapped[str] = mapped_column(nullable=True)
+
+    first_anime_appearance: Mapped["Anime"] = relationship(
+        foreign_keys=[first_anime_appearance_id]
+    )
+
+    first_manga_appearance: Mapped["Manga"] = relationship(
+        foreign_keys=[first_manga_appearance_id]
+    )
+
+    first_novel_appearance: Mapped["Novel"] = relationship(
+        foreign_keys=[first_novel_appearance_id]
+    )
 
     image_id = mapped_column(
         ForeignKey("service_images.id", ondelete="SET NULL"), index=True
     )
 
     image_relation: Mapped["Image"] = relationship(lazy="joined")
+
+    media: Mapped[list["CharacterMedia"]] = relationship(
+        order_by="CharacterMedia.position",
+        cascade="all, delete-orphan",
+        back_populates="character",
+    )
+
+    relations: Mapped[list["CharacterRelation"]] = relationship(
+        foreign_keys="CharacterRelation.character_id",
+        cascade="all, delete-orphan",
+        back_populates="character",
+    )
 
     anime: Mapped[list["AnimeCharacter"]] = relationship(
         back_populates="character", viewonly=True
@@ -167,3 +244,78 @@ class NovelCharacter(Base):
     )
 
     unique_constraint = UniqueConstraint(character_id, novel_id)
+
+
+class CharacterMedia(Base):
+    __tablename__ = "service_content_character_media"
+    __table_args__ = (
+        UniqueConstraint("character_id", "external_url"),
+        CheckConstraint(
+            "(image_id IS NULL) != (external_url IS NULL)",
+            name="service_content_character_media_source_check",
+        ),
+    )
+
+    title: Mapped[str] = mapped_column(String(255))
+    type: Mapped[str] = mapped_column(String(16))
+    spoiler: Mapped[bool] = mapped_column(default=False)
+    position: Mapped[int] = mapped_column(default=0)
+
+    character_id = mapped_column(
+        ForeignKey("service_content_characters.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    # Link to the external media, it's empty for uploaded images
+    external_url: Mapped[str] = mapped_column(String(255), nullable=True)
+
+    # It's empty for external media
+    image_id = mapped_column(
+        ForeignKey("service_images.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+    )
+
+    character: Mapped["Character"] = relationship(
+        back_populates="media", foreign_keys=[character_id]
+    )
+
+    image: Mapped["Image"] = relationship(
+        foreign_keys=[image_id], lazy="joined"
+    )
+
+    @property
+    def url(self):
+        if self.external_url is not None:
+            return self.external_url
+
+        return self.image.url
+
+
+class CharacterRelation(Base):
+    __tablename__ = "service_content_character_relations"
+    __table_args__ = (
+        UniqueConstraint("character_id", "related_id", "related_role"),
+    )
+
+    # Who is related character to this one and the other way around
+    character_role: Mapped[str] = mapped_column(String(255))
+    related_role: Mapped[str] = mapped_column(String(255))
+    spoiler: Mapped[bool] = mapped_column(default=False)
+    position: Mapped[int] = mapped_column(default=0)
+
+    character_id = mapped_column(
+        ForeignKey("service_content_characters.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    related_id = mapped_column(
+        ForeignKey("service_content_characters.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    character: Mapped["Character"] = relationship(
+        back_populates="relations", foreign_keys=[character_id]
+    )
+
+    related: Mapped["Character"] = relationship(foreign_keys=[related_id])

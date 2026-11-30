@@ -97,3 +97,16 @@ def find_document_images(elements: list[dict]) -> list[dict]:
             images.extend(find_document_images(element["children"]))
 
     return images
+
+
+def find_document_videos(elements: list[dict]) -> list[dict]:
+    videos = []
+
+    for element in elements:
+        if element.get("type") == "video":
+            videos.append(element)
+
+        if "children" in element:
+            videos.extend(find_document_videos(element["children"]))
+
+    return videos

@@ -16,7 +16,7 @@ from .schemas import (
     CharacterAnimePaginationResponse,
     CharacterMangaPaginationResponse,
     CharacterNovelPaginationResponse,
-    CharacterCountResponse,
+    CharacterInfoResponse,
 )
 
 from app.utils import (
@@ -28,9 +28,12 @@ from app.utils import (
 router = APIRouter(prefix="/characters", tags=["Characters"])
 
 
-@router.get("/{slug}", response_model=CharacterCountResponse)
-async def character_info(character: Character = Depends(get_character)):
-    return character
+@router.get("/{slug}", response_model=CharacterInfoResponse)
+async def character_info(
+    session: AsyncSession = Depends(get_session),
+    character: Character = Depends(get_character),
+):
+    return await service.character_info(session, character)
 
 
 @router.post("", response_model=CharactersSearchPaginationResponse)
