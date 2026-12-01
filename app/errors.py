@@ -221,6 +221,11 @@ errors = {
             "Персонаж не зʼявляється в цьому тайтлі",
             400,
         ],
+        "bad-detail-content": [
+            "Content linked to the detail not found",
+            "Контент, вказаний у деталях, не знайдено",
+            400,
+        ],
         "limit-reached": [
             "Too much media, relations, details or links",
             "Забагато медіа, звʼязків, деталей чи посилань",

@@ -1,13 +1,27 @@
-from sqlalchemy import desc, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, with_loader_criteria
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import desc, func, select
 
-from app import constants
-from app.models import (Anime, AnimeCharacter, AnimeVoice, AnimeWatch,
-                        Character, CharacterMedia, CharacterRelation, Manga,
-                        MangaCharacter, MangaRead, Novel, NovelCharacter,
-                        NovelRead, Person, User)
+from app.edit.character.details import get_content_key, get_detail_titles
 from app.service import anime_loadonly
+from app import constants
+from app.models import (
+    CharacterRelation, 
+    AnimeCharacter, 
+    CharacterMedia,
+    MangaCharacter,
+    NovelCharacter,
+    AnimeVoice, 
+    AnimeWatch,
+    MangaRead,
+    NovelRead,
+    Character,
+    Person, 
+    Anime, 
+    Manga,
+    Novel, 
+    User
+)
 
 
 async def get_character_by_slug(
@@ -202,9 +216,56 @@ async def character_info(session: AsyncSession, character: Character):
     info["relations"] = await get_relations(session, character)
     info["media"] = await get_media(session, character)
     info["external"] = character.external
-    info["details"] = character.details
+    info["details"] = await get_details(session, character)
 
     return info
+
+
+def get_detail_content(entry: dict, titles: dict):
+    content = entry.get("content")
+
+    if content is None:
+        return None
+
+    title = titles.get(get_content_key(content))
+
+    if title is None:
+        return None
+
+    return {
+        "title_original": get_original_title(title),
+        "content_type": content["content_type"],
+        "title_ua": title.title_ua,
+        "title_en": title.title_en,
+        "slug": title.slug,
+    }
+
+
+async def get_details(session: AsyncSession, character: Character):
+    titles = await get_detail_titles(session, character.details)
+    details = []
+
+    for detail in character.details:
+        extra_values = []
+
+        for entry in detail.get("extra_values", []):
+            extra_values.append(
+                {
+                    "content": get_detail_content(entry, titles),
+                    "value": entry["value"],
+                    "url": entry.get("url"),
+                }
+            )
+
+        details.append(
+            {
+                **detail,
+                "content": get_detail_content(detail, titles),
+                "extra_values": extra_values,
+            }
+        )
+
+    return details
 
 
 async def get_media(session: AsyncSession, character: Character):
@@ -313,6 +374,14 @@ async def get_voice_actors(session: AsyncSession, character: Character):
     return voice_actors
 
 
+def get_original_title(title):
+    # TODO: rename anime's column "title_ja" to "title_original"
+    if isinstance(title, Anime):
+        return title.title_ja
+
+    return title.title_original
+
+
 async def get_first_appearance_title(
     session: AsyncSession, model, title_id, appearance_note: str | None
 ):
@@ -329,15 +398,9 @@ async def get_first_appearance_title(
     if title is None:
         return None
 
-    # TODO: rename anime's column "title_ja" to "title_original"
-    if model is Anime:
-        title_original = title.title_ja
-    else:
-        title_original = title.title_original
-
     return {
         "appearance_note": appearance_note,
-        "title_original": title_original,
+        "title_original": get_original_title(title),
         "data_type": title.data_type,
         "title_ua": title.title_ua,
         "title_en": title.title_en,

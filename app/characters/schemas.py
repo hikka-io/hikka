@@ -1,8 +1,10 @@
+from app.edit.character.schemas import CharacterDetailContentEnum
+from app.edit.character.schemas import CharacterDetailValueArgs
 from app.common.schemas.anime import AnimeResponseWithWatch
+from app.edit.character.schemas import CharacterDetailArgs
 from app.common.schemas.manga import MangaResponseWithRead
 from app.common.schemas.novel import NovelResponseWithRead
 from app.common.schemas.character import CharacterResponse
-from app.edit.character.schemas import CharacterDetailArgs
 from app.common.schemas.person import PersonResponse
 from app.common.schemas import MediaTypeEnum
 from pydantic import Field
@@ -49,6 +51,24 @@ class CharacterInfoAppearanceResponse(CustomModel):
     slug: str
 
 
+class CharacterInfoDetailContentResponse(CustomModel):
+    content_type: CharacterDetailContentEnum
+    title_original: str | None
+    title_ua: str | None
+    title_en: str | None
+    slug: str
+
+
+class CharacterInfoDetailValueResponse(CharacterDetailValueArgs):
+    content: CharacterInfoDetailContentResponse | None = None
+
+
+class CharacterInfoDetailResponse(CharacterDetailArgs):
+    content: CharacterInfoDetailContentResponse | None = None
+    # Links to the context of the character detail, such as age in the particular season
+    extra_values: list[CharacterInfoDetailValueResponse] = []
+
+
 class CharacterInfoVoiceResponse(CustomModel):
     person: PersonResponse
     language: str
@@ -68,7 +88,7 @@ class CharacterInfoResponse(CharacterFullResponse, CustomModel):
     first_novel_appearance: CharacterInfoAppearanceResponse | None
     media: list[CharacterInfoMediaResponse]
     spoiler_names: list[str]
-    details: list[CharacterDetailArgs]
+    details: list[CharacterInfoDetailResponse]
     external: list[CharacterInfoExternalResponse]
 
 
