@@ -17,7 +17,6 @@ async def generate_import_watch(session: AsyncSession, log: Log):
     )
 
     session.add(history)
-    await session.commit()
 
 
 async def generate_import_read(session: AsyncSession, log: Log):
@@ -34,4 +33,3 @@ async def generate_import_read(session: AsyncSession, log: Log):
     )
 
     session.add(history)
-    await session.commit()

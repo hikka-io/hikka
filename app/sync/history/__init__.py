@@ -1,8 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.sync.reviews import update_review_score
 from app.service import get_system_timestamp
-from datetime import datetime, timedelta
 from app.database import sessionmanager
 from sqlalchemy import select, asc
+from datetime import datetime
 from app.models import Log
 from app import constants
 
@@ -19,10 +20,6 @@ from .generate import (
 
 
 async def generate_history(session: AsyncSession):
-    favourite_delta = timedelta(hours=6)
-    watch_delta = timedelta(hours=3)
-    read_delta = timedelta(hours=3)
-
     # Get system timestamp for latest history update
     system_timestamp = await get_system_timestamp(
         session, "history", datetime(2024, 1, 13)
@@ -59,31 +56,41 @@ async def generate_history(session: AsyncSession):
             constants.LOG_WATCH_UPDATE,
             constants.LOG_WATCH_CREATE,
         ]:
-            await generate_watch(session, log, watch_delta)
+            await generate_watch(session, log)
 
         if log.log_type in [
             constants.LOG_READ_UPDATE,
             constants.LOG_READ_CREATE,
         ]:
-            await generate_read(session, log, read_delta)
+            await generate_read(session, log)
 
         if log.log_type == constants.LOG_WATCH_DELETE:
-            await generate_watch_delete(session, log, watch_delta)
+            await generate_watch_delete(session, log)
 
         if log.log_type == constants.LOG_READ_DELETE:
-            await generate_read_delete(session, log, read_delta)
+            await generate_read_delete(session, log)
 
         if log.log_type == constants.LOG_FAVOURITE:
-            await generate_favourite(session, log, favourite_delta)
+            await generate_favourite(session, log)
 
         if log.log_type == constants.LOG_FAVOURITE_REMOVE:
-            await generate_favourite_delete(session, log, favourite_delta)
+            await generate_favourite_delete(session, log)
 
         if log.log_type == constants.LOG_SETTINGS_IMPORT_WATCH:
             await generate_import_watch(session, log)
 
         if log.log_type == constants.LOG_SETTINGS_IMPORT_READ:
             await generate_import_read(session, log)
+
+        if log.log_type in [
+            constants.LOG_WATCH_CREATE,
+            constants.LOG_WATCH_UPDATE,
+            constants.LOG_WATCH_DELETE,
+            constants.LOG_READ_CREATE,
+            constants.LOG_READ_UPDATE,
+            constants.LOG_READ_DELETE,
+        ]:
+            await update_review_score(session, log)
 
     await session.commit()
 

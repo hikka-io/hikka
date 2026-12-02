@@ -5,12 +5,8 @@ from app import constants
 from .. import service
 
 
-async def generate_favourite_delete(
-    session: AsyncSession,
-    log: Log,
-    favourite_delta: timedelta,
-):
-    threshold = log.created - favourite_delta
+async def generate_favourite_delete(session: AsyncSession, log: Log):
+    threshold = log.created - timedelta(hours=6)
 
     history_type = {
         constants.CONTENT_ANIME: constants.HISTORY_FAVOURITE_ANIME,
@@ -37,7 +33,6 @@ async def generate_favourite_delete(
 
     if history:
         await session.delete(history)
-        await session.commit()
 
     else:
         # For sake of clean code
@@ -53,4 +48,3 @@ async def generate_favourite_delete(
         )
 
         session.add(history)
-        await session.commit()
