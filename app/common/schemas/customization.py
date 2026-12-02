@@ -134,6 +134,7 @@ class UIPreferences(CustomModel):
     feed: UIFeedSettings = Field(default_factory=lambda: UIFeedSettings())
     score: Literal["mal", "native"] | None = None
     title_language: str | None = None
+    secondary_title_language: str | None = None
     name_language: str | None = None
     effect: UIEffect | None = None
     show_nsfw: bool = False
