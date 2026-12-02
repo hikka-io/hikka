@@ -19,10 +19,6 @@ from .user.oauth import UserOAuth
 from .user.follow import Follow
 from .user.user import User
 
-from .edit.character_draft import CharacterDraftRelation
-from .edit.character_draft import CharacterDraftBlock
-from .edit.character_draft import CharacterDraftMedia
-from .edit.character_draft import CharacterDraft
 from .edit.edit import CharacterEdit
 from .edit.edit import PersonEdit
 from .edit.edit import AnimeEdit
@@ -140,10 +136,6 @@ __all__ = [
     "UserOAuth",
     "Follow",
     "User",
-    "CharacterDraftRelation",
-    "CharacterDraftBlock",
-    "CharacterDraftMedia",
-    "CharacterDraft",
     "CharacterEdit",
     "PersonEdit",
     "AnimeEdit",
