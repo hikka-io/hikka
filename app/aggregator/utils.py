@@ -172,3 +172,31 @@ async def update_telegram_message(message_id, new_text):
 
     except Exception as e:
         print("Failed to update message:", e)
+
+
+async def send_crash_notification(text):
+    settings = get_settings()
+
+    if not (chat_id := settings.aggregator.get("telegram_crash_chat_id")):
+        return
+
+    bot_token = settings.aggregator.telegram_bot_token
+
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+    }
+
+    # That would be funny if crash reporter crashed for some reason
+    # but alas we have try/except here
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(url, data=payload) as response:
+                if response.status != 200:
+                    response_data = await response.json()
+                    print("Failed to send crash notification:", response_data)
+
+    except Exception as e:
+        print("Failed to send crash notification:", e)
