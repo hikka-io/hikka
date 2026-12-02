@@ -80,6 +80,7 @@ from .content.author import MangaAuthor
 from .content.author import NovelAuthor
 from .content.author import AuthorRole
 
+from .system.sync import SyncFailure, SyncUpdate
 from .system.notification import Notification
 from .system.timestamp import SystemTimestamp
 from .system.digest import Digest
@@ -184,6 +185,8 @@ __all__ = [
     "AuthorRole",
     "MangaAuthor",
     "NovelAuthor",
+    "SyncFailure",
+    "SyncUpdate",
     "Notification",
     "SystemTimestamp",
     "Digest",
