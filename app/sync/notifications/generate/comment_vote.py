@@ -44,7 +44,7 @@ async def generate_comment_vote(session: AsyncSession, log: Log):
         comment.author_id,
         user.username,
         notification_type,
-        timedelta(hours=6),
+        log.created - timedelta(hours=6),
         comment.content.slug,
         comment.content_type,
     ):

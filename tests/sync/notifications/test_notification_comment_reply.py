@@ -3,6 +3,7 @@ from client_requests import request_comments_write
 from app.models import Notification
 from sqlalchemy import select, func
 from app import constants
+import helpers
 
 
 async def test_notification_comment_reply(
@@ -51,6 +52,19 @@ async def test_notification_comment_reply(
     assert notificaiton.user_id == create_dummy_user.id
     assert notificaiton.data["content_type"] == "edit"
     assert notificaiton.data["slug"] == "17"
+
+    # Processing same logs again doesn't duplicate notification
+    await helpers.reset_system_timestamp(test_session, "notifications")
+    await generate_notifications(test_session)
+
+    notificaitons_count = await test_session.scalar(
+        select(func.count(Notification.id)).filter(
+            Notification.notification_type
+            == constants.NOTIFICATION_COMMENT_REPLY
+        )
+    )
+
+    assert notificaitons_count == 1
 
 
 async def test_notification_comment_reply_same_author(

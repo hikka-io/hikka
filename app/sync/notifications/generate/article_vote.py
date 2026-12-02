@@ -41,7 +41,7 @@ async def generate_article_vote(session: AsyncSession, log: Log):
         article.author_id,
         user.username,
         notification_type,
-        timedelta(hours=6),
+        log.created - timedelta(hours=6),
         article.slug,  # For articles we check via slug instead of reference
     ):
         return

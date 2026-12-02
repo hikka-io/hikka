@@ -23,7 +23,7 @@ async def generate_read(session: AsyncSession, log: Log, delta: timedelta):
     if latest_history is not None and (
         latest_history.target_id != log.target_id
         or latest_history.history_type != history_type
-        or latest_history.updated < threshold
+        or latest_history.created < threshold
     ):
         history = None
 

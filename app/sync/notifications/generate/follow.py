@@ -38,7 +38,7 @@ async def generate_follow(session: AsyncSession, log: Log):
         log.target_id,
         user.username,
         notification_type,
-        timedelta(hours=6),
+        log.created - timedelta(hours=6),
     ):
         return
 

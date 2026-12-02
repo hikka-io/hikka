@@ -4,6 +4,7 @@ from starlette import status
 from app import constants
 from app.models.system.notification import Notification
 from app.sync.notifications import generate_notifications
+import helpers
 
 from tests.client_requests import (
     request_auth_token_request,
@@ -67,3 +68,16 @@ async def test_notification_thirdparty_login(client, test_token, test_session):
     assert notification.data["client"]["reference"] == client_info["reference"]
 
     assert notification.data["scope"] == scope
+
+    # Processing same logs again doesn't duplicate notification
+    await helpers.reset_system_timestamp(test_session, "notifications")
+    await generate_notifications(test_session)
+
+    notifications_count = await test_session.scalar(
+        select(func.count(Notification.id)).filter(
+            Notification.notification_type
+            == constants.NOTIFICATION_THIRDPARTY_LOGIN
+        )
+    )
+
+    assert notifications_count == 1

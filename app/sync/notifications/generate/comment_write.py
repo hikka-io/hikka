@@ -263,7 +263,7 @@ async def generate_comment_write(session: AsyncSession, log: Log):
         # Do not create notification if we already did that
         if await service.get_notification(
             session,
-            comment.author_id,
+            parent_comment.author_id,
             log.id,
             notification_type,
         ):

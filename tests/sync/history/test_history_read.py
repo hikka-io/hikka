@@ -155,3 +155,46 @@ async def test_history_read(test_session, create_test_user):
         "before": {"status": None},
         "new_read": True,
     }
+
+
+async def test_history_read_window(test_session, create_test_user):
+    fake_manga_id = uuid4()
+
+    # Chapter updates during one long evening, each within 3 hours of the last
+    times = [(18, 0), (19, 0), (20, 0), (21, 30), (22, 30)]
+
+    test_session.add_all(
+        [
+            Log(
+                **{
+                    "created": datetime(2024, 2, 1, hour, minute),
+                    "log_type": constants.LOG_READ_UPDATE,
+                    "target_id": fake_manga_id,
+                    "user_id": create_test_user.id,
+                    "data": {
+                        "content_type": constants.CONTENT_MANGA,
+                        "before": {"chapters": index},
+                        "after": {"chapters": index + 1},
+                    },
+                }
+            )
+            for index, (hour, minute) in enumerate(times)
+        ]
+    )
+
+    await test_session.commit()
+
+    await generate_history(test_session)
+
+    # Entry takes changes for 3 hours after its first one like watch history
+    history = await test_session.scalars(
+        select(History).order_by(History.created)
+    )
+
+    assert [
+        (len(record.used_logs), record.data["before"], record.data["after"])
+        for record in history
+    ] == [
+        (3, {"chapters": 0}, {"chapters": 3}),
+        (2, {"chapters": 3}, {"chapters": 5}),
+    ]

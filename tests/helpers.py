@@ -1,11 +1,11 @@
-from app.models import User, UserOAuth, AuthToken, Client
+from app.models import User, UserOAuth, AuthToken, Client, SystemTimestamp
 from app.common.auth.service import normalize_email
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.inspection import inspect
 from app.utils import new_token, utcnow
+from sqlalchemy import select, delete
 from datetime import timedelta
-from sqlalchemy import select
 from app import constants
 import aiofiles
 import json
@@ -130,3 +130,12 @@ def model_to_dict(model: DeclarativeBase) -> dict:
         col.key: getattr(model, col.key)
         for col in inspect(model).mapper.column_attrs
     }
+
+
+async def reset_system_timestamp(session: AsyncSession, name: str):
+    # Sync job goes through all of its logs again on next run
+    await session.execute(
+        delete(SystemTimestamp).filter(SystemTimestamp.name == name)
+    )
+
+    await session.commit()

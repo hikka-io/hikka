@@ -58,24 +58,20 @@ async def generate_user_stats(session, all=False):
         max_time = max(max_time, log.latest)
 
         edits_count = await session.scalar(
-            select(func.count(Edit.id).filter(Edit.author_id == log.user_id))
+            select(func.count(Edit.id)).filter(Edit.author_id == log.user_id)
         )
 
         comments_count = await session.scalar(
-            select(
-                func.count(Comment.id).filter(
-                    Comment.author_id == log.user_id,
-                    Comment.deleted == False,  # noqa: E712
-                    Comment.hidden == False,  # noqa: E712
-                )
+            select(func.count(Comment.id)).filter(
+                Comment.author_id == log.user_id,
+                Comment.deleted == False,  # noqa: E712
+                Comment.hidden == False,  # noqa: E712
             )
         )
 
         reviews_count = await session.scalar(
-            select(
-                func.count(Review.id).filter(
-                    Review.author_id == log.user_id,
-                )
+            select(func.count(Review.id)).filter(
+                Review.author_id == log.user_id,
             )
         )
 

@@ -1,5 +1,6 @@
 from app.models.system.notification import Notification
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.sync.notifications import service
 from app.client.service import get_client
 from app.models import Log
 from app import constants
@@ -10,6 +11,12 @@ async def generate_thirdparty_login(session: AsyncSession, log: Log):
 
     # Do nothing if client was deleted
     if not (client := await get_client(session, log.target_id)):
+        return
+
+    # Do not create notification if we already did that
+    if await service.get_notification(
+        session, log.user_id, log.id, notification_type
+    ):
         return
 
     notification = Notification(

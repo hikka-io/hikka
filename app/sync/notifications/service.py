@@ -1,8 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, func
 from sqlalchemy.orm import joinedload
-from datetime import timedelta
-from app.utils import utcnow
+from datetime import datetime
 from app import constants
 from uuid import UUID
 
@@ -63,15 +62,15 @@ async def count_notifications_spam(
     user_id: User,
     username: str,
     notification_type: str,
-    delta: timedelta,
+    since: datetime,
     slug: str = None,
     content_type: str = None,
 ):
     query = select(func.count(Notification.id)).filter(
         Notification.notification_type == notification_type,
         Notification.data.op("->>")("username") == username,
-        Notification.created > utcnow() - delta,
         Notification.user_id == user_id,
+        Notification.created > since,
     )
 
     if slug is not None:
