@@ -1,4 +1,6 @@
 from pydantic import HttpUrl, TypeAdapter, ValidationError
+from .document import find_document_images
+from .media import get_media_type
 from app import constants
 import re
 
@@ -74,3 +76,30 @@ def is_text_link(url: str) -> bool:
 
     # Other page of the same website
     return url.startswith("/")
+
+
+def get_sheet_urls(sheet: dict) -> set[str]:
+    """Return urls of uploaded images used in gallery and description"""
+
+    document = sheet["article"] or []
+    urls = set()
+
+    for entry in sheet["media"]:
+        if get_media_type(entry["url"]) == constants.MEDIA_IMAGE:
+            urls.add(entry["url"])
+
+    for node in find_document_images(document):
+        urls.add(node["url"])
+
+    return urls
+
+
+def check_url_length(url: HttpUrl | None):
+    if url is None:
+        return None
+
+    # Other alphabets are encoded, so saved link may be a lot longer
+    if len(str(url)) > constants.MAX_LINK_LENGTH:
+        raise ValueError("Link is too long")
+
+    return url
