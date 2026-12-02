@@ -7,6 +7,8 @@ from .media import get_media_type
 
 from .links import is_text_link
 from .links import is_valid_link
+from .links import check_url_length
+from .links import get_sheet_urls
 
 from .youtube import get_youtube_url
 from .youtube import get_youtube_id
@@ -25,6 +27,8 @@ __all__ = [
     "get_youtube_id",
     "is_text_link",
     "is_valid_link",
+    "check_url_length",
+    "get_sheet_urls",
     "utc_to_kyiv",
     "kyiv_to_utc",
     "get_month",

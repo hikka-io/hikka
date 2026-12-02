@@ -1,8 +1,6 @@
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import mapped_column
-from sqlalchemy.orm import relationship
-from sqlalchemy.orm import Mapped
 from sqlalchemy import ForeignKey
 from sqlalchemy import Index
 from ..base import Base
@@ -109,11 +107,4 @@ class CharacterEdit(Edit):
     content: Mapped["Character"] = relationship(
         primaryjoin="Character.id == CharacterEdit.content_id",
         foreign_keys="CharacterEdit.content_id",
-    )
-
-    draft: Mapped["CharacterDraft"] = relationship(
-        foreign_keys="CharacterDraft.edit_id",
-        cascade="all, delete-orphan",
-        back_populates="edit",
-        uselist=False,
     )

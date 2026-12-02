@@ -1,11 +1,12 @@
+from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Depends
+
 from app.models import Anime, Character, Edit, Manga, Novel, Person, User
 from app.dependencies import auth_required, get_page, get_size
 from app.common.schemas.anime import AnimePaginationResponse
 from app.manga.schemas import MangaPaginationResponse
 from app.novel.schemas import NovelPaginationResponse
 from app.utils import paginated_response, pagination
-from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import APIRouter, Depends
 from app.database import get_session
 from app.errors import Abort
 from app import meilisearch
