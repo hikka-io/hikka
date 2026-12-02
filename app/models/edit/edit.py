@@ -110,3 +110,10 @@ class CharacterEdit(Edit):
         primaryjoin="Character.id == CharacterEdit.content_id",
         foreign_keys="CharacterEdit.content_id",
     )
+
+    draft: Mapped["CharacterDraft"] = relationship(
+        foreign_keys="CharacterDraft.edit_id",
+        cascade="all, delete-orphan",
+        back_populates="edit",
+        uselist=False,
+    )

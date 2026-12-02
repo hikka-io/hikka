@@ -19,6 +19,10 @@ from .user.oauth import UserOAuth
 from .user.follow import Follow
 from .user.user import User
 
+from .edit.character_draft import CharacterDraftRelation
+from .edit.character_draft import CharacterDraftBlock
+from .edit.character_draft import CharacterDraftMedia
+from .edit.character_draft import CharacterDraft
 from .edit.edit import CharacterEdit
 from .edit.edit import PersonEdit
 from .edit.edit import AnimeEdit
@@ -67,6 +71,8 @@ from .content.genre import Genre
 from .content.company import CompanyAnime
 from .content.company import Company
 
+from .content.character import CharacterRelation
+from .content.character import CharacterMedia
 from .content.character import AnimeCharacter
 from .content.character import MangaCharacter
 from .content.character import NovelCharacter
@@ -134,6 +140,10 @@ __all__ = [
     "UserOAuth",
     "Follow",
     "User",
+    "CharacterDraftRelation",
+    "CharacterDraftBlock",
+    "CharacterDraftMedia",
+    "CharacterDraft",
     "CharacterEdit",
     "PersonEdit",
     "AnimeEdit",
@@ -175,6 +185,8 @@ __all__ = [
     "Genre",
     "CompanyAnime",
     "Company",
+    "CharacterRelation",
+    "CharacterMedia",
     "AnimeCharacter",
     "MangaCharacter",
     "NovelCharacter",

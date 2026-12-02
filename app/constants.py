@@ -176,6 +176,11 @@ DIFF_CHANGED = "changed"
 DIFF_REMOVED = "removed"
 DIFF_ADDED = "added"
 
+# Length of the text in the article without formatting
+MAX_ARTICLE_LENGTH = 65536
+# Limiting length of the links, just in case of abuse of query parameters
+MAX_LINK_LENGTH = 256
+
 # Validation of character extended information fields
 MAX_CHARACTER_RELATIONS = 20
 MAX_CHARACTER_EXTERNAL_MEDIA = 20
@@ -192,6 +197,15 @@ CHARACTER_BASE_FIELDS = [
     "name_ja",
     "name_en",
     "name_ua",
+]
+
+# Fields that requires json parsing or sql joins to validate
+CHARACTER_SHEET_FIELDS = [
+    "article",
+    "details",
+    "external",
+    "media",
+    "relations",
 ]
 
 # Special stub for feed filter since some articles may not have any content

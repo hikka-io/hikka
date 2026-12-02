@@ -2,7 +2,8 @@ from sqlalchemy.orm import joinedload, with_loader_criteria
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import desc, func, select
 
-from app.edit.character.details import get_content_key, get_detail_titles
+from app.edit.service import get_detail_titles
+from app.edit.utils import get_content_key
 from app.service import anime_loadonly
 from app import constants
 from app.models import (

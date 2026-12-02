@@ -5,6 +5,9 @@ from .document import generate_preview
 
 from .media import get_media_type
 
+from .links import is_text_link
+from .links import is_valid_link
+
 from .youtube import get_youtube_url
 from .youtube import get_youtube_id
 
@@ -20,6 +23,8 @@ __all__ = [
     "get_media_type",
     "get_youtube_url",
     "get_youtube_id",
+    "is_text_link",
+    "is_valid_link",
     "utc_to_kyiv",
     "kyiv_to_utc",
     "get_month",
