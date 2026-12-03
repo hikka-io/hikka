@@ -24,6 +24,7 @@ from app.models import (
     CharacterEdit,
     Character,
     Person,
+    Image,
     Anime,
     Manga,
     Novel,
@@ -309,6 +310,37 @@ async def normalize_character_values(values: dict) -> dict:
     return values
 
 
+def validate_character_image(
+    image: Image,
+    image_type: str,
+    character: Character,
+    user_ids: list,
+    edit: CharacterEdit | None,
+):
+    """Image has to be uploaded by the authors of the edit"""
+
+    if image.deleted is not None:
+        raise Abort("edit", "bad-image-url")
+
+    if utils.is_attached(image, constants.CONTENT_CHARACTER, character.id):
+        return
+
+    if image.type != image_type:
+        raise Abort("edit", "bad-image-url")
+
+    if image.deletion_request or not image.uploaded:
+        raise Abort("edit", "bad-image-url")
+
+    if edit is not None and utils.is_attached(image, constants.CONTENT_SYSTEM_EDIT, edit.id):
+        return
+
+    if image.attachment_content_id is not None:
+        raise Abort("edit", "bad-image-url")
+
+    if image.user_id not in user_ids:
+        raise Abort("edit", "bad-image-url")
+
+
 async def validate_character_images(
     session: AsyncSession,
     character: Character,
@@ -318,34 +350,39 @@ async def validate_character_images(
 ):
     """Images have to be uploaded by the authors of the edit"""
 
-    urls = get_sheet_urls(sheet)
+    urls = utils.get_sheet_image_urls(sheet)
     image_cache = await service.get_image_cache(session, urls)
     user_ids = [user.id for user in users]
 
     if len(image_cache) != len(urls):
         raise Abort("edit", "bad-image-url")
 
-    for image in image_cache.values():
-        if image.deleted is not None:
+    # Main image is uploaded with its own type, it is checked first
+    # because the type of an image which is already attached is not checked
+    main_image_url = sheet["image"]
+
+    if main_image_url is not None:
+        main_image = image_cache[main_image_url]
+
+        if main_image.type != constants.UPLOAD_CHARACTER_IMAGE:
             raise Abort("edit", "bad-image-url")
 
-        if utils.is_attached(image, constants.CONTENT_CHARACTER, character.id):
-            continue
+        validate_character_image(
+            main_image,
+            constants.UPLOAD_CHARACTER_IMAGE,
+            character,
+            user_ids,
+            edit,
+        )
 
-        if image.type != constants.UPLOAD_ATTACHMENT:
-            raise Abort("edit", "bad-image-url")
-
-        if image.deletion_request or not image.uploaded:
-            raise Abort("edit", "bad-image-url")
-
-        if edit is not None and utils.is_attached(image, constants.CONTENT_SYSTEM_EDIT, edit.id):
-            continue
-
-        if image.attachment_content_id is not None:
-            raise Abort("edit", "bad-image-url")
-
-        if image.user_id not in user_ids:
-            raise Abort("edit", "bad-image-url")
+    for url in get_sheet_urls(sheet):
+        validate_character_image(
+            image_cache[url],
+            constants.UPLOAD_ATTACHMENT,
+            character,
+            user_ids,
+            edit,
+        )
 
 
 async def validate_character_edit(

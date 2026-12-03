@@ -184,6 +184,8 @@ async def character_info(session: AsyncSession, character: Character):
         "manga_count": character.manga_count,
         "novel_count": character.novel_count,
         "data_type": character.data_type,
+        "original_image": character.original_image,
+        "custom_image": character.custom_image,
         "image": character.image,
         "slug": character.slug,
     }

@@ -582,6 +582,7 @@ ROLES = {
 UPLOAD_AVATAR = "avatar"
 UPLOAD_COVER = "cover"
 UPLOAD_ATTACHMENT = "attachment"
+UPLOAD_CHARACTER_IMAGE = "character_image"
 
 # Media types, everything except images is stored outside of our servers
 MEDIA_YOUTUBE = "youtube"

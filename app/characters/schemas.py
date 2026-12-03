@@ -75,6 +75,9 @@ class CharacterInfoVoiceResponse(CustomModel):
 
 
 class CharacterInfoResponse(CharacterFullResponse, CustomModel):
+    # Image uploaded by users and the image from MyAnimeList
+    original_image: str | None
+    custom_image: str | None
     comments_count: int
     voices_count: int
     anime_count: int

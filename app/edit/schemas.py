@@ -28,7 +28,6 @@ from pydantic import (
 
 from app.common.utils import (
     calculate_document_length,
-    find_document_images,
     find_document_videos,
     check_url_length,
     get_youtube_url,
@@ -499,6 +498,19 @@ class CharacterEditArgs(CharacterSheetArgs):
     name_en: str | None = Field(None, examples=["Guts"], max_length=255)
     description_ua: str | None = Field(None, examples=["..."])
     synonyms: list[str] | None = None
+
+    # Uploaded main image, empty value brings back the original one
+    image: str | None = None
+
+    @field_validator("image")
+    def validate_image(cls, image):
+        if image is None:
+            return None
+
+        if not image.startswith(constants.CDN_ENDPOINT + "/"):
+            raise ValueError("Invalid image url")
+
+        return image
 
 
 class AnimeTodoArgs(QuerySearchArgs, PaginationArgs):

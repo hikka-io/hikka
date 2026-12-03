@@ -1,4 +1,4 @@
-from app.common.utils import get_media_type
+from app.common.utils import get_media_type, get_sheet_urls
 from app.models import Edit, Image
 from difflib import SequenceMatcher
 from pydantic import ValidationError
@@ -426,6 +426,17 @@ def is_attached(image: Image, content_type: str, content_id) -> bool:
 
 
 # Character sheet: changes
+def get_sheet_image_urls(sheet: dict) -> set[str]:
+    """Return urls of uploaded images, the main image included"""
+
+    urls = get_sheet_urls(sheet)
+
+    if sheet["image"] is not None:
+        urls.add(sheet["image"])
+
+    return urls
+
+
 def get_simple_fields(sheet: dict) -> dict:
     return {key: value for key, value in sheet.items() if key not in constants.CHARACTER_SHEET_FIELDS}
 

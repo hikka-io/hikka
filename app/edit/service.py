@@ -74,7 +74,6 @@ from .schemas import (
     ContentToDoEnum,
     EditSearchArgs,
     PersonTodoArgs,
-    get_sheet_urls,
     AnimeTodoArgs,
     MangaTodoArgs,
     NovelTodoArgs,
@@ -84,6 +83,7 @@ from .schemas import (
 from .utils import (
     attach_images_to_edit,
     remove_document_images,
+    get_sheet_image_urls,
     get_media_values,
     get_content_keys,
     calculate_before,
@@ -351,6 +351,7 @@ async def close_pending_edit(
 
     if isinstance(edit.content, Character):
         await freeze_character_edit(session, edit)
+        await release_edit_images(session, edit)
 
     edit.status = constants.EDIT_CLOSED
     edit.updated = utcnow()
@@ -524,6 +525,7 @@ async def deny_pending_edit(
 
     if isinstance(edit.content, Character):
         await freeze_character_edit(session, edit)
+        await release_edit_images(session, edit)
 
     edit.status = constants.EDIT_DENIED
     edit.moderator = moderator
@@ -1246,6 +1248,7 @@ async def get_sheet(session: AsyncSession, character: Character) -> dict:
         )
 
     sheet["article"] = character.article
+    sheet["image"] = character.custom_image
 
     return sheet
 
@@ -1474,6 +1477,14 @@ async def save_sheet(
     character.external = sheet["external"]
     character.details = sheet["details"]
 
+    # Original image is shown when there is no uploaded one
+    custom_image = None
+
+    if sheet["image"] is not None:
+        custom_image = image_cache[sheet["image"]]
+
+    character.custom_image_relation = custom_image
+
 
 
 async def get_proposal(
@@ -1518,18 +1529,18 @@ async def save_proposal(
             session, character, edit.after, None, stored_base
         )
 
-        old_urls = get_sheet_urls(old_sheet)
+        old_urls = get_sheet_image_urls(old_sheet)
 
     base, sheet = await get_proposal(
         session, character, after, client_base, stored_base
     )
 
-    image_cache = await get_image_cache(session, get_sheet_urls(sheet))
+    image_cache = await get_image_cache(session, get_sheet_image_urls(sheet))
     attach_images_to_edit(image_cache.values(), edit)
     edit.before, edit.after = get_changes(base, sheet)
 
     # Only images uploaded for this edit can be deleted here
-    removed_urls = old_urls - get_sheet_urls(sheet)
+    removed_urls = old_urls - get_sheet_image_urls(sheet)
     removed = await get_image_cache(session, removed_urls)
 
     for image in removed.values():
@@ -1574,10 +1585,10 @@ async def get_merged_sheet(
 
     # Merge changes into current sheet and leave out deleted images
     result = merge_sheets(base, sheet, current)
-    image_cache = await get_image_cache(session, get_sheet_urls(result))
+    image_cache = await get_image_cache(session, get_sheet_image_urls(result))
     missing = set()
 
-    for url in get_sheet_urls(result):
+    for url in get_sheet_image_urls(result):
         image = image_cache.get(url)
 
         if image is None or image.deleted is not None:
@@ -1596,6 +1607,9 @@ async def get_merged_sheet(
             document = remove_document_images(result["article"], missing)
             result["article"] = document or None
 
+        if result["image"] in missing:
+            result["image"] = None
+
     return current, result, image_cache
 
 
@@ -1609,8 +1623,8 @@ async def accept_character_edit(session: AsyncSession, edit: CharacterEdit):
 
     before, after = get_changes(current, result)
 
-    current_urls = get_sheet_urls(current)
-    result_urls = get_sheet_urls(result)
+    current_urls = get_sheet_image_urls(current)
+    result_urls = get_sheet_image_urls(result)
     removed = await get_image_cache(session, current_urls - result_urls)
 
     for url in result_urls:
@@ -1622,11 +1636,28 @@ async def accept_character_edit(session: AsyncSession, edit: CharacterEdit):
     for image in removed.values():
         image.deletion_request = True
 
+    # Images of the edit which were left out by the merge are not needed
+    await release_edit_images(session, edit)
+
     await save_sheet(session, character, result, image_cache)
 
     character.needs_search_update = True
     edit.before = before
     edit.after = after
+
+
+async def release_edit_images(session: AsyncSession, edit: CharacterEdit):
+    """Images uploaded for the edit and not used by the character are not needed"""
+
+    images = await session.scalars(
+        select(Image).filter(
+            Image.attachment_content_type == constants.CONTENT_SYSTEM_EDIT,
+            Image.attachment_content_id == edit.id,
+        )
+    )
+
+    for image in images:
+        image.deletion_request = True
 
 
 async def freeze_character_edit(session: AsyncSession, edit: CharacterEdit):

@@ -31,6 +31,18 @@ from ..mixins import (
 )
 
 
+def get_image_url(image):
+    """Url of the image, if it can be shown"""
+
+    if not image:
+        return None
+
+    if image.ignore or not image.uploaded:
+        return None
+
+    return image.url
+
+
 class Character(
     Base,
     SlugMixin,
@@ -123,7 +135,19 @@ class Character(
         ForeignKey("service_images.id", ondelete="SET NULL"), index=True
     )
 
-    image_relation: Mapped["Image"] = relationship(lazy="joined")
+    # Original image from MyAnimeList, updated by the aggregator
+    image_relation: Mapped["Image"] = relationship(
+        foreign_keys=[image_id], lazy="joined"
+    )
+
+    # Image uploaded by users, shown instead of the original one
+    custom_image_id = mapped_column(
+        ForeignKey("service_images.id", ondelete="SET NULL"), index=True
+    )
+
+    custom_image_relation: Mapped["Image"] = relationship(
+        foreign_keys=[custom_image_id], lazy="joined"
+    )
 
     media: Mapped[list["CharacterMedia"]] = relationship(
         order_by="CharacterMedia.position",
@@ -155,13 +179,18 @@ class Character(
 
     @hybrid_property
     def image(self):
-        if not self.image_relation:
-            return None
+        if self.custom_image is not None:
+            return self.custom_image
 
-        if self.image_relation.ignore or not self.image_relation.uploaded:
-            return None
+        return self.original_image
 
-        return self.image_relation.url
+    @hybrid_property
+    def custom_image(self):
+        return get_image_url(self.custom_image_relation)
+
+    @hybrid_property
+    def original_image(self):
+        return get_image_url(self.image_relation)
 
     @hybrid_property
     def data_type(self):
