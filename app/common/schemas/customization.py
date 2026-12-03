@@ -14,6 +14,8 @@ from app.common.schemas.feed import (
 )
 
 
+TitleLanguage = Literal["title_ua", "title_en", "title_ja"]
+NameLanguage = Literal["name_ua", "name_en", "name_native"]
 UIEffect = Literal["snowfall", "sakura"]
 BackdropStyle = Literal["none", "glow"]
 
@@ -132,10 +134,10 @@ class UIPreferences(CustomModel):
     effects: list[UIEffect] | None = None
 
     feed: UIFeedSettings = Field(default_factory=lambda: UIFeedSettings())
+    secondary_title_language: TitleLanguage | None = None
     score: Literal["mal", "native"] | None = None
-    title_language: str | None = None
-    secondary_title_language: str | None = None
-    name_language: str | None = None
+    title_language: TitleLanguage | None = None
+    name_language: NameLanguage | None = None
     effect: UIEffect | None = None
     show_nsfw: bool = False
     overlay: bool = True
