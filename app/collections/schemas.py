@@ -13,7 +13,7 @@ from app.common.schemas.collection import (
 class CollectionContentArgs(CustomModel):
     comment: str | None = Field(default=None, min_length=3)
     label: str | None = Field(default=None, min_length=1)
-    order: int
+    order: int = Field(ge=1, le=500)
     slug: str
 
 

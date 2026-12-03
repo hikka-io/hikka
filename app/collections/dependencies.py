@@ -101,9 +101,9 @@ async def validate_collection_args(
 
 
 async def validate_collection_create(
+    user: User = Depends(auth_required()),
     args: CollectionArgs = Depends(validate_collection_args),
     session: AsyncSession = Depends(get_session),
-    user: User = Depends(auth_required()),
 ):
     collections_count = await service.get_user_collections_count_all(
         session, user
@@ -143,10 +143,10 @@ async def check_collection_updates_limit(session: AsyncSession, user: User):
 
 
 async def validate_collection_update(
+    user: User = Depends(auth_required()),
     args: CollectionArgs = Depends(validate_collection_args),
     collection: Collection = Depends(validate_collection),
     session: AsyncSession = Depends(get_session),
-    user: User = Depends(auth_required()),
 ):
     if collection.content_type != args.content_type:
         raise Abort("collections", "bad-content-type")

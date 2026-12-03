@@ -1,2 +1,3 @@
 def check_consecutive(numbers: list[int]) -> bool:
-    return sorted(numbers) == list(range(min(numbers), max(numbers) + 1))
+    start = min(numbers)
+    return sorted(numbers) == list(range(start, start + len(numbers)))
