@@ -4,8 +4,8 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.orm import Mapped
 from sqlalchemy import ForeignKey
 from sqlalchemy import String
-from sqlalchemy import Index
 from datetime import datetime
+from sqlalchemy import Index
 from ..base import Base
 from uuid import UUID
 import typing

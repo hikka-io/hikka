@@ -4,8 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timedelta
 from app.database import sessionmanager
 from .utils import save_digests
-from app.models import Log
 from app.utils import utcnow
+from app.models import Log
 from app import constants
 from uuid import UUID
 

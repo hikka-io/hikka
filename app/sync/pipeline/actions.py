@@ -2,8 +2,8 @@ from app.sync.ranking.collections import queue_collection_ranking
 from app.sync.digests.user_stats import queue_user_stats
 from app.sync.digests.activity import queue_activity
 from app.sync.reviews import update_review_score
-from app.database import sessionmanager
 from app.sync.export import queue_export
+from app.database import sessionmanager
 from .runner import process_logs
 from app import constants
 

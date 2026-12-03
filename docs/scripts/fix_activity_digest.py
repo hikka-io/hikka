@@ -1,6 +1,6 @@
 from app.sync.digests.activity import rebuild_activity
-from app.database import sessionmanager
 from app.utils import get_settings, utcnow
+from app.database import sessionmanager
 from sqlalchemy import select, distinct
 from datetime import timedelta
 from app.models import Log

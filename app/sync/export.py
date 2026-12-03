@@ -1,7 +1,7 @@
 from .pipeline import queue_update, run_updates
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.utils import to_timestamp, utcnow
 from sqlalchemy.orm import selectinload, noload
+from app.utils import to_timestamp, utcnow
 from app.database import sessionmanager
 from sqlalchemy import select
 from app import constants

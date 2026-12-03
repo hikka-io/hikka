@@ -1,6 +1,6 @@
 from app.models import SystemTimestamp, SyncFailure, Log
-from unittest.mock import patch, AsyncMock
 from app.sync.pipeline.actions import actions
+from unittest.mock import patch, AsyncMock
 from app.sync.pipeline import process_logs
 from datetime import timedelta
 from sqlalchemy import select
