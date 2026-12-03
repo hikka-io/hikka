@@ -77,3 +77,11 @@ def request_comments_user(
 
 def request_comments_latest(client):
     return client.get("/comments/latest")
+
+
+def request_comments_thread(client, comment_reference, token=None):
+    headers = {"Auth": token} if token else {}
+    return client.get(
+        f"/comments/thread/{comment_reference}",
+        headers=headers,
+    )

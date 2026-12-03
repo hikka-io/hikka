@@ -4,6 +4,7 @@ from app.service import get_visible_content_by_slug
 from app.common.service.reviews import has_review
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import auth_required
+from app.service import is_content_visible
 from app.models import Comment, User
 from app.database import get_session
 from datetime import timedelta
@@ -94,6 +95,11 @@ async def validate_comment(
         comment := await service.get_comment(
             session, comment_reference, request_user
         )
+    ):
+        raise Abort("comment", "not-found")
+
+    if not await is_content_visible(
+        session, constants.CONTENT_COMMENT, comment, request_user
     ):
         raise Abort("comment", "not-found")
 
