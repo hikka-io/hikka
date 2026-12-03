@@ -3,6 +3,7 @@ from app.service import get_system_timestamp
 from app.utils import to_timestamp, utcnow
 from sqlalchemy.orm import selectinload, noload
 from app.database import sessionmanager
+from .pipeline import queue_update
 from sqlalchemy import select, asc
 from datetime import datetime
 from app import constants
@@ -106,6 +107,42 @@ async def get_export_data(session: AsyncSession, user_id: UUID):
     }
 
 
+async def queue_export(session: AsyncSession, log: Log):
+    if log.user_id:
+        await queue_update(session, constants.SYNC_UPDATE_EXPORT, log.user_id)
+
+
+async def rebuild_export(session: AsyncSession, user_id: UUID):
+    if not (
+        user := await session.scalar(select(User).filter(User.id == user_id))
+    ):
+        return
+
+    exported_list = await get_export_data(session, user.id)
+
+    now = utcnow()
+
+    if not (
+        export := await session.scalar(
+            select(UserExport).filter(UserExport.user == user)
+        )
+    ):
+        export = UserExport(
+            **{
+                "created": now,
+                "updated": now,
+                "user": user,
+            }
+        )
+
+    export.anime = exported_list["anime"]
+    export.manga = exported_list["manga"]
+    export.novel = exported_list["novel"]
+    export.updated = now
+
+    session.add(export)
+
+
 async def generate_export(session: AsyncSession):
     # Get system timestamp for latest export update
     system_timestamp = await get_system_timestamp(
@@ -143,41 +180,11 @@ async def generate_export(session: AsyncSession):
         system_timestamp.timestamp = log.created
 
         # Here we add user ids to list which will be porcessed further on
-        if log.user_id not in user_ids:
+        if log.user_id and log.user_id not in user_ids:
             user_ids.append(log.user_id)
 
-    # Getting users which interacted with their list
-    users = await session.scalars(
-        select(User).filter(User.id.in_(list(set(user_ids))))
-    )
-
-    now = utcnow()
-
-    # And generating export record for them
-    for user in users:
-        exported_list = await get_export_data(session, user.id)
-
-        if not (
-            export := await session.scalar(
-                select(UserExport).filter(UserExport.user == user)
-            )
-        ):
-            export = UserExport(
-                **{
-                    "created": now,
-                    "updated": now,
-                    "user": user,
-                }
-            )
-
-        export.anime = exported_list["anime"]
-        export.manga = exported_list["manga"]
-        export.novel = exported_list["novel"]
-        export.updated = now
-
-        session.add(export)
-
-        print(f"Generated export for {user.username}")
+    for user_id in user_ids:
+        await rebuild_export(session, user_id)
 
     await session.commit()
 

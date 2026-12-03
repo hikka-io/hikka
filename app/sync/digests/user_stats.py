@@ -1,24 +1,85 @@
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.service import get_system_timestamp
+from app.sync.pipeline import queue_update
 from app.database import sessionmanager
-from app.utils import utcnow, chunkify
 from sqlalchemy import select, func
+from .utils import save_digests
 from datetime import datetime
 from app import constants
+from uuid import UUID
 
 from app.models import (
     Favourite,
     Comment,
-    Digest,
     Review,
     Edit,
     Log,
 )
 
 
-async def generate_user_stats(session, all=False):
-    now = utcnow()
+async def get_user_stats_data(session: AsyncSession, user_id: UUID) -> dict:
+    edits_count = await session.scalar(
+        select(func.count(Edit.id)).filter(Edit.author_id == user_id)
+    )
 
+    comments_count = await session.scalar(
+        select(func.count(Comment.id)).filter(
+            Comment.author_id == user_id,
+            Comment.deleted == False,  # noqa: E712
+            Comment.hidden == False,  # noqa: E712
+        )
+    )
+
+    reviews_count = await session.scalar(
+        select(func.count(Review.id)).filter(
+            Review.author_id == user_id,
+        )
+    )
+
+    favourites = await session.execute(
+        select(
+            Favourite.content_type,
+            func.count(Favourite.id).label("count"),
+        )
+        .filter(
+            Favourite.user_id == user_id,
+            Favourite.deleted == False,  # noqa: E712
+        )
+        .group_by(Favourite.content_type)
+    )
+
+    favourites_count = {row.content_type: row.count for row in favourites}
+
+    return {
+        "favourites_count": favourites_count,
+        "comments_count": comments_count,
+        "reviews_count": reviews_count,
+        "edits_count": edits_count,
+    }
+
+
+async def queue_user_stats(session: AsyncSession, log: Log):
+    user_id = log.user_id
+
+    # Hidden comment changes stats of its author and not whoever hid it
+    if log.log_type == constants.LOG_COMMENT_HIDE:
+        user_id = await session.scalar(
+            select(Comment.author_id).filter(Comment.id == log.target_id)
+        )
+
+    if user_id:
+        await queue_update(session, constants.SYNC_UPDATE_USER_STATS, user_id)
+
+
+async def rebuild_user_stats(session: AsyncSession, user_id: UUID):
+    await save_digests(
+        session,
+        constants.DIGEST_USER_STATS,
+        {user_id: await get_user_stats_data(session, user_id)},
+    )
+
+
+async def generate_user_stats(session, all=False):
     system_timestamp = await get_system_timestamp(
         session, "user_stats", datetime(2024, 1, 13)
     )
@@ -57,68 +118,9 @@ async def generate_user_stats(session, all=False):
 
         max_time = max(max_time, log.latest)
 
-        edits_count = await session.scalar(
-            select(func.count(Edit.id)).filter(Edit.author_id == log.user_id)
-        )
+        result[log.user_id] = await get_user_stats_data(session, log.user_id)
 
-        comments_count = await session.scalar(
-            select(func.count(Comment.id)).filter(
-                Comment.author_id == log.user_id,
-                Comment.deleted == False,  # noqa: E712
-                Comment.hidden == False,  # noqa: E712
-            )
-        )
-
-        reviews_count = await session.scalar(
-            select(func.count(Review.id)).filter(
-                Review.author_id == log.user_id,
-            )
-        )
-
-        favourites = await session.execute(
-            select(
-                Favourite.content_type,
-                func.count(Favourite.id).label("count"),
-            )
-            .filter(
-                Favourite.user_id == log.user_id,
-                Favourite.deleted == False,  # noqa: E712
-            )
-            .group_by(Favourite.content_type)
-        )
-
-        favourites_count = {row.content_type: row.count for row in favourites}
-
-        result[log.user_id] = {
-            "favourites_count": favourites_count,
-            "comments_count": comments_count,
-            "reviews_count": reviews_count,
-            "edits_count": edits_count,
-        }
-
-    values = [
-        {
-            "name": constants.DIGEST_USER_STATS,
-            "user_id": user_id,
-            "created": now,
-            "updated": now,
-            "data": data,
-        }
-        for user_id, data in result.items()
-    ]
-
-    for values_chunk in chunkify(values, 100):
-        await session.execute(
-            insert(Digest)
-            .values(values_chunk)
-            .on_conflict_do_update(
-                index_elements=["user_id", "name"],
-                set_={
-                    "updated": insert(Digest).excluded.updated,
-                    "data": insert(Digest).excluded.data,
-                },
-            )
-        )
+    await save_digests(session, constants.DIGEST_USER_STATS, result)
 
     if max_time is not None:
         system_timestamp.timestamp = max_time

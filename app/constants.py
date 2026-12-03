@@ -676,5 +676,11 @@ ARTICLE_CATEGORY_TO_PERMISSION = {
 DIGEST_ACTIVITY = "activity"
 DIGEST_USER_STATS = "user_stats"
 
+# Sync update queues
+SYNC_UPDATE_COLLECTION_RANKING = "collection_ranking"
+SYNC_UPDATE_USER_STATS = "user_stats"
+SYNC_UPDATE_ACTIVITY = "activity"
+SYNC_UPDATE_EXPORT = "export"
+
 # Postgres advisory lock keys
 ADVISORY_LOCK_SEARCH_SYNC = 1

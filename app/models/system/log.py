@@ -4,6 +4,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.orm import Mapped
 from sqlalchemy import ForeignKey
 from sqlalchemy import String
+from sqlalchemy import Index
 from datetime import datetime
 from ..base import Base
 from uuid import UUID
@@ -12,6 +13,10 @@ import typing
 
 class Log(Base):
     __tablename__ = "service_logs"
+
+    __table_args__ = (
+        Index("ix_service_logs_user_id_created", "user_id", "created"),
+    )
 
     log_type: Mapped[str] = mapped_column(String(64), index=True)
     target_id: Mapped[UUID] = mapped_column(nullable=True)

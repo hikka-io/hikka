@@ -1,5 +1,9 @@
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timedelta, date
+from app.utils import utcnow, chunkify
 from itertools import groupby
+from app.models import Digest
 import json
 
 
@@ -34,3 +38,31 @@ def find_consecutive_days(datetimes, min_length=3):
             )
 
     return consecutive_groups
+
+
+async def save_digests(session: AsyncSession, name: str, digests: dict):
+    now = utcnow()
+
+    values = [
+        {
+            "name": name,
+            "user_id": user_id,
+            "created": now,
+            "updated": now,
+            "data": data,
+        }
+        for user_id, data in digests.items()
+    ]
+
+    for values_chunk in chunkify(values, 100):
+        await session.execute(
+            insert(Digest)
+            .values(values_chunk)
+            .on_conflict_do_update(
+                index_elements=["user_id", "name"],
+                set_={
+                    "updated": insert(Digest).excluded.updated,
+                    "data": insert(Digest).excluded.data,
+                },
+            )
+        )

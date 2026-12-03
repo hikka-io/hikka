@@ -1,5 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, exists, desc
+from datetime import datetime, timedelta
+from app.utils import utcnow
 from app import constants
 
 from app.models import (
@@ -9,7 +11,7 @@ from app.models import (
 )
 
 
-async def get_user_activity(session: AsyncSession, user: User) -> User:
+async def get_user_activity(session: AsyncSession, user: User) -> list:
     """Get user activity"""
 
     digest = await session.scalar(
@@ -21,7 +23,19 @@ async def get_user_activity(session: AsyncSession, user: User) -> User:
     if not digest:
         return []
 
-    return digest.data
+    # Digest keeps only active days and window moves forward every day
+    actions = {entry["timestamp"]: entry["actions"] for entry in digest.data}
+    today = utcnow().date()
+    activity = []
+
+    for days_ago in range(364, -1, -1):
+        day = today - timedelta(days=days_ago)
+        timestamp = int(datetime.combine(day, datetime.min.time()).timestamp())
+        activity.append(
+            {"timestamp": timestamp, "actions": actions.get(timestamp, 0)}
+        )
+
+    return activity
 
 
 async def get_user_stats(session: AsyncSession, user: User) -> User:

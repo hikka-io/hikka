@@ -18,3 +18,7 @@ def request_profile(client, username):
 
 def request_user_stats(client, username):
     return client.get(f"/user/{username}/stats")
+
+
+def request_user_activity(client, username):
+    return client.get(f"/user/{username}/activity")

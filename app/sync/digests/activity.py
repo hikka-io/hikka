@@ -1,21 +1,21 @@
 from sqlalchemy import select, distinct, case, func
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.sync.pipeline import queue_update
 from datetime import datetime, timedelta
 from app.database import sessionmanager
-from app.utils import utcnow, chunkify
 from collections import defaultdict
-from app.models import Digest, Log
+from .utils import save_digests
+from app.models import Log
+from app.utils import utcnow
 from app import constants
+from uuid import UUID
 
 
-async def generate_activity(session):
-    now = utcnow()
-    max_date = now.date()
-    min_date = max_date - timedelta(days=364)
-
+def get_activity_query():
+    min_date = utcnow().date() - timedelta(days=364)
     spam_types = [constants.LOG_FAVOURITE, constants.LOG_FOLLOW]
 
-    activity = await session.execute(
+    return (
         select(
             Log.user_id,
             func.date(Log.created).label("day"),
@@ -50,66 +50,47 @@ async def generate_activity(session):
                 ]
             ),
             Log.created >= min_date,
-            Log.created < max_date + timedelta(days=1),
         )
         .group_by(Log.user_id, func.date(Log.created))
         .order_by(func.date(Log.created))
     )
 
-    rows = activity.all()
 
-    # Build dict of {user_id: {date: count}}
-    user_activity = defaultdict(dict)
+def activity_entry(row) -> dict:
+    return {
+        "timestamp": int(
+            datetime.combine(row.day, datetime.min.time()).timestamp()
+        ),
+        "actions": row.actions,
+    }
 
-    for user_id, day, count in rows:
-        user_activity[user_id][day] = count
 
-    # Fill empty days with zeros
-    result = {}
+async def queue_activity(session: AsyncSession, log: Log):
+    if log.user_id:
+        await queue_update(session, constants.SYNC_UPDATE_ACTIVITY, log.user_id)
 
-    for user_id, days in user_activity.items():
-        entries = []
-        current = min_date
 
-        while current <= max_date:
-            entries.append(
-                {
-                    "timestamp": int(
-                        datetime.combine(
-                            current, datetime.min.time()
-                        ).timestamp()
-                    ),
-                    "actions": days.get(current, 0),
-                }
-            )
+async def rebuild_activity(session: AsyncSession, user_id: UUID):
+    rows = await session.execute(
+        get_activity_query().filter(Log.user_id == user_id)
+    )
 
-            current += timedelta(days=1)
+    await save_digests(
+        session,
+        constants.DIGEST_ACTIVITY,
+        {user_id: [activity_entry(row) for row in rows]},
+    )
 
-        result[str(user_id)] = entries
 
-    values = [
-        {
-            "name": constants.DIGEST_ACTIVITY,
-            "user_id": user_id,
-            "created": now,
-            "updated": now,
-            "data": data,
-        }
-        for user_id, data in result.items()
-    ]
+async def generate_activity(session):
+    rows = await session.execute(get_activity_query())
 
-    for values_chunk in chunkify(values, 100):
-        await session.execute(
-            insert(Digest)
-            .values(values_chunk)
-            .on_conflict_do_update(
-                index_elements=["user_id", "name"],
-                set_={
-                    "updated": insert(Digest).excluded.updated,
-                    "data": insert(Digest).excluded.data,
-                },
-            )
-        )
+    result = defaultdict(list)
+
+    for row in rows:
+        result[row.user_id].append(activity_entry(row))
+
+    await save_digests(session, constants.DIGEST_ACTIVITY, result)
 
     print(f"Updated activity digests for {len(result)} users")
 
