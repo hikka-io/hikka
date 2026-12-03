@@ -315,6 +315,7 @@ async def test_edit_character_accept_remove_values(
 async def test_edit_character_accept_update_existing_items(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user_moderator,
     get_test_token,
     test_session,
@@ -465,6 +466,7 @@ async def test_edit_character_accept_bad_limit_after_merge(
 async def test_edit_character_accept_related_character_gone(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user,
     get_test_token,
     moderator_token,

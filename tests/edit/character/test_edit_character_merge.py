@@ -258,6 +258,7 @@ async def test_edit_character_merge_media_order(
 async def test_edit_character_merge_relations(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user,
     create_dummy_user,
     get_test_token,

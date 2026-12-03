@@ -16,6 +16,7 @@ from sqlalchemy import (
     ScalarResult,
     inspect,
     select,
+    union,
     desc,
     func,
     and_,
@@ -62,6 +63,7 @@ from app.models import (
 from .constants import (
     FIRST_CONTENT_APPEARANCE_TO_MODEL,
     CONTENT_TYPE_TO_EDIT_MODEL,
+    CHARACTER_TITLE_JOIN_MODELS,
     CONTENT_TO_MODEL,
 )
 
@@ -1259,6 +1261,73 @@ async def get_characters_by_slugs(
     )
 
     return {character.slug: character for character in result}
+
+
+def get_character_title_ids(link, link_id, character: Character):
+    """Titles of one content type the character appears in"""
+
+    return select(link_id).filter(link.character_id == character.id)
+
+
+def get_character_franchise_ids(character: Character):
+    """Franchises of all titles the character appears in"""
+
+    queries = []
+
+    for model, link, link_id in CHARACTER_TITLE_JOIN_MODELS:
+        title_ids = get_character_title_ids(link, link_id, character)
+
+        queries.append(
+            select(model.franchise_id).filter(
+                model.id.in_(title_ids),
+                model.franchise_id.is_not(None),
+            )
+        )
+
+    return union(*queries)
+
+
+def get_franchise_title_ids(model, link, link_id, character, franchise_ids):
+    """Titles of the character's franchises and the character's own titles"""
+
+    title_ids = get_character_title_ids(link, link_id, character)
+
+    return select(model.id).filter(
+        model.deleted == False,  # noqa: E712
+        or_(
+            model.franchise_id.in_(franchise_ids),
+            model.id.in_(title_ids),
+        ),
+    )
+
+
+async def get_franchise_character_ids(
+    session: AsyncSession, character: Character, slugs: list[str]
+) -> set[int]:
+    """Characters among the slugs which share a franchise or a title with the character"""
+
+    franchise_ids = get_character_franchise_ids(character)
+    queries = []
+
+    for model, link, link_id in CHARACTER_TITLE_JOIN_MODELS:
+        title_ids = get_franchise_title_ids(
+            model, link, link_id, character, franchise_ids
+        )
+
+        queries.append(
+            select(link.character_id).filter(link_id.in_(title_ids))
+        )
+
+    character_ids = union(*queries)
+
+    result = await session.scalars(
+        select(Character.id).filter(
+            Character.slug.in_(slugs),
+            Character.id.in_(character_ids),
+        )
+    )
+
+    return set(result)
 
 
 async def get_image_cache(

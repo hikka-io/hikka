@@ -216,6 +216,11 @@ errors = {
             "Не повʼязаний персонаж",
             400,
         ],
+        "relation-other-franchise": [
+            "Related character is not from the same franchise",
+            "Повʼязаний персонаж не з тієї ж франшизи",
+            400,
+        ],
         "bad-first-title": [
             "Character doesn't appear in this title",
             "Персонаж не зʼявляється в цьому тайтлі",

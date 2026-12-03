@@ -234,9 +234,24 @@ class CharacterDetailLinkArgs(CustomModel):
 class CharacterDetailValueArgs(CharacterDetailLinkArgs):
     value: NonEmptyText
 
+    # Only this value is hidden, for example an age after a time skip
+    spoiler: bool = False
+
+    # Values which are not spoilers look the same as the ones saved before
+    # the spoiler field was added, otherwise they would be shown as changed
     @model_serializer(mode="wrap")
     def serialize_value(self, handler):
-        return remove_empty(handler(self), ["content", "url"])
+        return remove_empty(handler(self), ["content", "url", "spoiler"])
+
+    def get_unique_key(self) -> tuple:
+        """Value with its link, the spoiler doesn't make a value different"""
+
+        content_key = None
+
+        if self.content is not None:
+            content_key = (self.content.content_type, self.content.slug)
+
+        return (self.value, content_key, str(self.url))
 
 
 class CharacterDetailArgs(CharacterDetailLinkArgs):
@@ -259,10 +274,12 @@ class CharacterDetailArgs(CharacterDetailLinkArgs):
         known = []
 
         for entry in extra_values:
-            if entry in known:
+            key = entry.get_unique_key()
+
+            if key in known:
                 raise ValueError("Duplicate values")
 
-            known.append(entry)
+            known.append(key)
 
         return extra_values
 

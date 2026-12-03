@@ -255,6 +255,7 @@ async def get_details(session: AsyncSession, character: Character):
                     "content": get_detail_content(entry, titles),
                     "value": entry["value"],
                     "url": entry.get("url"),
+                    "spoiler": entry.get("spoiler", False),
                 }
             )
 

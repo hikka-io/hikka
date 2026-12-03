@@ -245,17 +245,24 @@ async def validate_character_appearance(
             raise Abort("edit", "bad-first-title")
 
 
+def get_relation_slugs(sheet: dict) -> set[str]:
+    slugs = set()
+
+    for relation in sheet.get("relations", []):
+        slugs.add(relation["slug"])
+
+    return slugs
+
+
 async def validate_character_relations(
     session: AsyncSession,
     character: Character,
     after: dict,
+    base: dict,
 ):
     """Related characters have to exist and can't be the character that being edited"""
 
-    slugs = set()
-
-    for relation in after.get("relations", []):
-        slugs.add(relation["slug"])
+    slugs = get_relation_slugs(after)
 
     if character.slug in slugs:
         raise Abort("edit", "bad-relation")
@@ -264,6 +271,20 @@ async def validate_character_relations(
 
     if len(characters) != len(slugs):
         raise Abort("edit", "bad-relation")
+
+    # Relations saved before don't block other changes, only new ones are checked
+    new_slugs = slugs - get_relation_slugs(base)
+
+    if len(new_slugs) == 0:
+        return
+
+    # Related character has to share a franchise or a title with the character
+    allowed_ids = await service.get_franchise_character_ids(
+        session, character, list(new_slugs)
+    )
+
+    if len(allowed_ids) != len(new_slugs):
+        raise Abort("edit", "relation-other-franchise")
 
 
 async def validate_character_details(session: AsyncSession, after: dict):
@@ -358,7 +379,7 @@ async def validate_character_edit(
 
     await validate_character_limits(sheet)
     await validate_character_appearance(session, character, after)
-    await validate_character_relations(session, character, after)
+    await validate_character_relations(session, character, after, base)
     await validate_character_details(session, after)
     await validate_character_images(session, character, sheet, users, edit)
 

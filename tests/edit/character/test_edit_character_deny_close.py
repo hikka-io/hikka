@@ -38,6 +38,7 @@ async def get_character(test_session):
 async def test_edit_character_deny(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user,
     get_test_token,
     moderator_user,

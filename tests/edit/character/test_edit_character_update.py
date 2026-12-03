@@ -281,6 +281,7 @@ async def test_edit_character_update_bad_author(
 async def test_edit_character_update_moderator_auto(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user,
     get_test_token,
     moderator_token,

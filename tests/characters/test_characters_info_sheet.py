@@ -82,7 +82,11 @@ async def test_characters_info_sheet(
                                 "slug": MANGA_SLUG,
                             },
                         },
-                        {"value": "16", "url": "https://example.com/"},
+                        {
+                            "value": "16",
+                            "url": "https://example.com/",
+                            "spoiler": True,
+                        },
                     ],
                 },
             ],
@@ -137,6 +141,10 @@ async def test_characters_info_sheet(
     # Empty optional fields are left out
     assert "content" not in detail["extra_values"][1]
     assert detail["extra_values"][1]["url"] == "https://example.com/"
+
+    # Only the value marked as a spoiler is hidden
+    assert "spoiler" not in detail["extra_values"][0]
+    assert detail["extra_values"][1]["spoiler"] is True
 
     # First appearances are shown with title information
     anime = data["first_anime_appearance"]
@@ -203,6 +211,7 @@ async def test_characters_info_sheet_deleted_title(
 async def test_characters_info_sheet_relations(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user_moderator,
     get_test_token,
 ):
@@ -253,6 +262,7 @@ async def test_characters_info_sheet_relations(
 async def test_characters_info_sheet_relations_both_sides(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user_moderator,
     get_test_token,
 ):
@@ -300,6 +310,7 @@ async def test_characters_info_sheet_relations_both_sides(
 async def test_characters_info_sheet_orphan_relation(
     client,
     aggregator_characters,
+    aggregator_fma_characters,
     create_test_user_moderator,
     get_test_token,
     test_session,

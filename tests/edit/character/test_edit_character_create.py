@@ -235,6 +235,42 @@ async def test_edit_character_create_normalized_values(
     }
 
 
+async def test_edit_character_create_value_spoiler(
+    client,
+    aggregator_characters,
+    create_test_user,
+    get_test_token,
+):
+    response = await create_character_edit(
+        client,
+        get_test_token,
+        {
+            "details": [
+                {
+                    "key": "Вік",
+                    "value": "14",
+                    "extra_values": [
+                        {"value": "15", "spoiler": False},
+                        {"value": "20", "spoiler": True},
+                    ],
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    detail = response.json()["after"]["details"][0]
+
+    # Only the hidden value keeps the spoiler, the detail itself is not hidden
+    assert detail["spoiler"] is False
+
+    assert detail["extra_values"] == [
+        {"value": "15"},
+        {"value": "20", "spoiler": True},
+    ]
+
+
 async def test_edit_character_create_single_field(
     client,
     aggregator_characters,
@@ -351,6 +387,19 @@ async def test_edit_character_create_bad_edit(
                     "key": "Вік",
                     "value": "14",
                     "extra_values": [{"value": "15"}, {"value": "15"}],
+                }
+            ]
+        },
+        # Spoiler doesn't make the same extra value different
+        {
+            "details": [
+                {
+                    "key": "Вік",
+                    "value": "14",
+                    "extra_values": [
+                        {"value": "15"},
+                        {"value": "15", "spoiler": True},
+                    ],
                 }
             ]
         },

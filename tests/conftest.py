@@ -537,6 +537,23 @@ async def aggregator_novel_info(test_session):
 
 
 @pytest.fixture
+async def aggregator_fma_characters(
+    test_session, aggregator_anime, aggregator_characters
+):
+    """Only Fullmetal Alchemist: Brotherhood gets its characters"""
+
+    anime = await test_session.scalar(
+        select(Anime)
+        .filter(Anime.content_id == "fc524a18-378f-4ccb-82a0-b4063206c600")
+        .options(selectinload(Anime.genres))
+    )
+
+    data = await helpers.load_json("tests/data/anime_info/fma.json")
+
+    await aggregator.update_anime_info(test_session, anime, data)
+
+
+@pytest.fixture
 async def aggregator_anime_franchises(test_session):
     data = await helpers.load_json("tests/data/anime_franchises.json")
 
