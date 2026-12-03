@@ -12,6 +12,7 @@ async def test_settings_customization(
     base = {
         "preferences": {
             "title_language": None,
+            "secondary_title_language": None,
             "name_language": None,
             "effects": None,
         },
@@ -33,6 +34,7 @@ async def test_settings_customization(
     base["styles"]["overrides"]["dark"] = {"background": test_oklch}
     base["styles"]["radius"] = "0.75rem"
     base["preferences"]["title_language"] = "title_en"
+    base["preferences"]["secondary_title_language"] = "title_ua"
 
     # Update customization once more
     response = await request_settings_customization(
@@ -48,6 +50,9 @@ async def test_settings_customization(
     assert styles["overrides"]["dark"]["background"] == test_oklch
     assert styles["radius"] == "0.75rem"
     assert response.json()["preferences"]["title_language"] == "title_en"
+    assert (
+        response.json()["preferences"]["secondary_title_language"] == "title_ua"
+    )
 
     # Check log
     log = await test_session.scalar(select(Log).order_by(desc(Log.created)))
