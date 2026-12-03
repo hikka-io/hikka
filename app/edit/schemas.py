@@ -4,7 +4,7 @@ from app.common.schemas.character import CharacterResponse
 from app.common.schemas.person import PersonResponse
 from app.common.schemas.user import UserResponse
 from app.common.schemas import Document
-from app.schemas import datetime_pd
+from app.schemas import datetime_pd, SeasonEnum
 from app.utils import check_sort
 from typing import Annotated
 from app import constants
@@ -42,11 +42,7 @@ from app.schemas import (
     ContentStatusEnum,
     QuerySearchArgs,
     PaginationArgs,
-    AnimeResponse,
-    MangaResponse,
-    NovelResponse,
-    UserResponse,
-    CustomModel
+    CustomModel,
 )
 
 

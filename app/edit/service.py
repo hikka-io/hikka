@@ -1088,12 +1088,13 @@ async def get_todo_person_list(
     limit: int,
     offset: int,
     search: PersonTodoArgs,
+    filter_slugs: list[str],
 ) -> tuple[int, ScalarResult[Person]]:
     and_filters, or_filters = todo_person_filters(search)
     filters = [*and_filters]
 
     if filter_slugs:
-        filters.append(Character.slug.in_(filter_slugs))
+        filters.append(Person.slug.in_(filter_slugs))
 
     if or_filters:
         filters.append(or_(*or_filters))
@@ -1687,12 +1688,13 @@ async def get_todo_character_list(
     limit: int,
     offset: int,
     search: CharacterTodoArgs,
+    filter_slugs: list[str],
 ) -> tuple[int, ScalarResult[Character]]:
     and_filters, or_filters = todo_character_filters(search)
     filters = [*and_filters]
 
     if filter_slugs:
-        filters.append(Person.slug.in_(filter_slugs))
+        filters.append(Character.slug.in_(filter_slugs))
 
     if or_filters:
         filters.append(or_(*or_filters))
