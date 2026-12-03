@@ -4,11 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import with_loader_criteria
 from sqlalchemy.sql.selectable import Select
 from sqlalchemy.orm import joinedload
-from app.utils import round_datetime
 from .utils import calculate_before
 from .utils import check_after
 from app.utils import utcnow
-from app.models import Log
 from app import constants
 import copy
 
@@ -568,36 +566,6 @@ async def content_todo(
         .options(*load_options)
         .limit(limit)
         .offset(offset)
-    )
-
-
-async def count_created_edit_limit(session: AsyncSession, user: User) -> int:
-    return await session.scalar(
-        select(func.count())
-        .filter(
-            Log.log_type.in_(
-                [
-                    constants.LOG_EDIT_CREATE,
-                ]
-            )
-        )
-        .filter(Log.created > round_datetime(utcnow(), minutes=5))
-        .filter(Log.user == user)
-    )
-
-
-async def count_update_edit_limit(session: AsyncSession, user: User) -> int:
-    return await session.scalar(
-        select(func.count())
-        .filter(
-            Log.log_type.in_(
-                [
-                    constants.LOG_EDIT_UPDATE,
-                ]
-            )
-        )
-        .filter(Log.created > round_datetime(utcnow(), minutes=5))
-        .filter(Log.user == user)
     )
 
 

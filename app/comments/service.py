@@ -12,7 +12,6 @@ from sqlalchemy.orm import with_expression
 from sqlalchemy.orm import immediateload
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm import joinedload
-from app.utils import round_datetime
 from collections import defaultdict
 from sqlalchemy_utils import Ltree
 from sqlalchemy.orm import aliased
@@ -572,16 +571,6 @@ async def get_sub_comments_by_threads(
         threads[str(comment.path).split(".")[0]].append(comment)
 
     return threads
-
-
-async def count_comments_limit(session: AsyncSession, author: User) -> int:
-    return await session.scalar(
-        select(func.count(Comment.id)).filter(
-            Comment.author == author,
-            Comment.created > round_datetime(utcnow(), minutes=60, seconds=60),
-            Comment.deleted == False,  # noqa: E712
-        )
-    )
 
 
 async def edit_comment(

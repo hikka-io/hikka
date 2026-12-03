@@ -1,9 +1,12 @@
+from app.common.service.ratelimit import is_rate_limited
 from app.common.utils import find_document_images
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.utils import check_user_permissions
 from app.dependencies import auth_required
 from app.common.service import get_images
 from app.database import get_session
 from app.models import User, Article
+from datetime import timedelta
 from app.errors import Abort
 from fastapi import Depends
 from app import constants
@@ -17,13 +20,6 @@ from .schemas import (
 from app.service import (
     get_user_by_username,
     get_content_by_slug,
-    count_logs,
-)
-
-from app.utils import (
-    check_user_permissions,
-    round_datetime,
-    utcnow,
 )
 
 
@@ -71,24 +67,13 @@ async def validate_article_create(
         )
     ),
 ):
-    # TODO: Make reusable code for rate limit (?)
-
-    # For now we will allow 10 articles per hour
-    articles_limit = 10
-    logs_count = await count_logs(
+    if await is_rate_limited(
         session,
-        constants.LOG_ARTICLE_CREATE,
         author,
-        start_time=round_datetime(utcnow(), minutes=60, seconds=60),
-    )
-
-    if (
-        author.role
-        not in [
-            constants.ROLE_ADMIN,
-            constants.ROLE_MODERATOR,
-        ]
-        and logs_count > articles_limit
+        constants.LOG_ARTICLE_CREATE,
+        limit=10,
+        period=timedelta(hours=1),
+        exempt_roles=[constants.ROLE_ADMIN, constants.ROLE_MODERATOR],
     ):
         raise Abort("system", "rate-limit")
 
@@ -147,22 +132,13 @@ async def validate_article_update(
         ):
             raise Abort("permission", "denied")
 
-    # 1000 article updates per hour should be sensible limit
-    updates_limit = 1000
-    logs_count = await count_logs(
+    if await is_rate_limited(
         session,
-        constants.LOG_ARTICLE_UPDATE,
         user,
-        start_time=round_datetime(utcnow(), minutes=60, seconds=60),
-    )
-
-    if (
-        user.role
-        not in [
-            constants.ROLE_ADMIN,
-            constants.ROLE_MODERATOR,
-        ]
-        and logs_count > updates_limit
+        constants.LOG_ARTICLE_UPDATE,
+        limit=1000,
+        period=timedelta(hours=1),
+        exempt_roles=[constants.ROLE_ADMIN, constants.ROLE_MODERATOR],
     ):
         raise Abort("system", "rate-limit")
 

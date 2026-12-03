@@ -1,7 +1,9 @@
+from app.common.service.ratelimit import is_rate_limited
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils import check_user_permissions
 from app.dependencies import auth_required
 from app.database import get_session
+from datetime import timedelta
 from app.errors import Abort
 from fastapi import Depends
 from app import constants
@@ -207,7 +209,6 @@ async def validate_edit_create(
     return args
 
 
-# Todo: perhaps the log based rate limiting logic could be abstracted in the future?
 async def validate_edit_create_rate_limit(
     session: AsyncSession = Depends(get_session),
     user: User = Depends(
@@ -217,16 +218,13 @@ async def validate_edit_create_rate_limit(
         )
     ),
 ):
-    count = await service.count_created_edit_limit(session, user)
-    create_edit_limit = 25
-
-    if (
-        user.role
-        not in [
-            constants.ROLE_ADMIN,
-            constants.ROLE_MODERATOR,
-        ]
-        and count >= create_edit_limit
+    if await is_rate_limited(
+        session,
+        user,
+        constants.LOG_EDIT_CREATE,
+        limit=25,
+        period=timedelta(minutes=5),
+        exempt_roles=[constants.ROLE_ADMIN, constants.ROLE_MODERATOR],
     ):
         raise Abort("edit", "rate-limit")
 
@@ -242,16 +240,13 @@ async def validate_edit_update_rate_limit(
         )
     ),
 ):
-    count = await service.count_update_edit_limit(session, user)
-    update_edit_limit = 25
-
-    if (
-        user.role
-        not in [
-            constants.ROLE_ADMIN,
-            constants.ROLE_MODERATOR,
-        ]
-        and count >= update_edit_limit
+    if await is_rate_limited(
+        session,
+        user,
+        constants.LOG_EDIT_UPDATE,
+        limit=25,
+        period=timedelta(minutes=5),
+        exempt_roles=[constants.ROLE_ADMIN, constants.ROLE_MODERATOR],
     ):
         raise Abort("edit", "rate-limit")
 

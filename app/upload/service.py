@@ -1,7 +1,6 @@
 from .schemas import UploadMetadata, UploadTypeEnum
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils import get_settings, utcnow
-from sqlalchemy import select, func
 from app.service import create_log
 from app.models import User, Image
 from app import constants
@@ -36,20 +35,6 @@ async def s3_upload_file(upload_metadata: UploadMetadata, file_path: str):
             return False
 
     return True
-
-
-async def count_uploads_last_day(
-    session: AsyncSession, user: User, upload_type: UploadTypeEnum
-):
-    today = utils.round_day(utcnow())
-
-    return await session.scalar(
-        select(func.count(Image.id)).filter(
-            Image.user == user,
-            Image.created > today,
-            Image.type == upload_type,
-        )
-    )
 
 
 async def process_upload_file(

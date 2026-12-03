@@ -1,16 +1,17 @@
+from app.common.service.ratelimit import is_rate_limited
 from .schemas import UploadMetadata, UploadTypeEnum
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import auth_required
 from app.database import get_session
 from fastapi import UploadFile, File
 from .utils import get_mime_type
+from app.models import User, Log
+from datetime import timedelta
 from app.errors import Abort
-from app.models import User
 from fastapi import Depends
 from app import constants
 from io import BytesIO
 from app import utils
-from . import service
 import imagesize
 
 
@@ -38,9 +39,6 @@ async def validate_upload_rate_limit(
     if not utils.check_user_permissions(user, upload_permissions):
         raise Abort("permission", "denied")
 
-    # Count uploads by given upload type
-    count = await service.count_uploads_last_day(session, user, upload_type)
-
     # Here we handle daily uploads limit for each upload type
     match upload_type:
         case constants.UPLOAD_ATTACHMENT:
@@ -48,13 +46,14 @@ async def validate_upload_rate_limit(
         case _:
             max_daily_uploads = 10
 
-    if (
-        user.role
-        not in [
-            constants.ROLE_ADMIN,
-            constants.ROLE_MODERATOR,
-        ]
-        and count >= max_daily_uploads
+    if await is_rate_limited(
+        session,
+        user,
+        constants.LOG_UPLOAD,
+        limit=max_daily_uploads,
+        period=timedelta(days=1),
+        exempt_roles=[constants.ROLE_ADMIN, constants.ROLE_MODERATOR],
+        filters=[Log.data["upload_type"].astext == upload_type],
     ):
         raise Abort("upload", "rate-limit")
 

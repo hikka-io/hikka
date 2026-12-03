@@ -1,24 +1,20 @@
 from app.models import Collection, CollectionContent, User
+from app.common.service.ratelimit import is_rate_limited
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.utils import check_user_permissions
 from app.dependencies import auth_required
 from app.database import get_session
 from .utils import check_consecutive
+from datetime import timedelta
 from app.errors import Abort
 from fastapi import Depends
 from app import constants
 from uuid import UUID
 from . import service
 
-from app.utils import (
-    check_user_permissions,
-    round_datetime,
-    utcnow,
-)
-
 from app.service import (
     get_user_by_username,
     get_content_by_slug,
-    count_logs,
 )
 
 from .schemas import (
@@ -135,22 +131,13 @@ async def validate_collection(
 
 
 async def check_collection_updates_limit(session: AsyncSession, user: User):
-    # 1000 collection updates per hour should be sensible limit
-    updates_limit = 1000
-    logs_count = await count_logs(
+    if await is_rate_limited(
         session,
-        constants.LOG_COLLECTION_UPDATE,
         user,
-        start_time=round_datetime(utcnow(), minutes=60, seconds=60),
-    )
-
-    if (
-        user.role
-        not in [
-            constants.ROLE_ADMIN,
-            constants.ROLE_MODERATOR,
-        ]
-        and logs_count > updates_limit
+        constants.LOG_COLLECTION_UPDATE,
+        limit=1000,
+        period=timedelta(hours=1),
+        exempt_roles=[constants.ROLE_ADMIN, constants.ROLE_MODERATOR],
     ):
         raise Abort("system", "rate-limit")
 

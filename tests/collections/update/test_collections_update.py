@@ -1,6 +1,8 @@
 from client_requests import request_create_collection
 from client_requests import request_update_collection
 from sqlalchemy import select, desc
+from datetime import timedelta
+from app.utils import utcnow
 from app.models import Log
 from fastapi import status
 from app import constants
@@ -113,3 +115,81 @@ async def test_collections_update(
 
     assert log.data["old_collection"]["content"][1]["label"] == "Great"
     assert log.data["updated_collection"]["content"][1]["label"] == "Good"
+
+
+async def test_collections_update_rate_limit(
+    client,
+    aggregator_anime,
+    aggregator_anime_info,
+    create_test_user,
+    get_test_token,
+    test_session,
+):
+    response = await request_create_collection(
+        client,
+        get_test_token,
+        {
+            "title": "Test collection",
+            "tags": ["romance", "comedy"],
+            "content_type": "anime",
+            "description": "Description",
+            "labels_order": [],
+            "visibility": constants.COLLECTION_PUBLIC,
+            "spoiler": False,
+            "nsfw": False,
+            "content": [
+                {
+                    "slug": "bocchi-the-rock-9e172d",
+                    "comment": None,
+                    "label": None,
+                    "order": 1,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    collection_reference = response.json()["reference"]
+
+    # User already made 1000 collection updates within an hour
+    test_session.add_all(
+        [
+            Log(
+                log_type=constants.LOG_COLLECTION_UPDATE,
+                user_id=create_test_user.id,
+                created=utcnow() - timedelta(minutes=30),
+                data={},
+            )
+            for _ in range(1000)
+        ]
+    )
+
+    await test_session.commit()
+
+    response = await request_update_collection(
+        client,
+        collection_reference,
+        get_test_token,
+        {
+            "title": "Test collection 2",
+            "tags": ["romance", "comedy"],
+            "content_type": "anime",
+            "description": "Description",
+            "labels_order": [],
+            "visibility": constants.COLLECTION_PUBLIC,
+            "spoiler": False,
+            "nsfw": False,
+            "content": [
+                {
+                    "slug": "bocchi-the-rock-9e172d",
+                    "comment": None,
+                    "label": None,
+                    "order": 1,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+    assert response.json()["code"] == "system:rate_limit"

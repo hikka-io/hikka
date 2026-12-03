@@ -414,31 +414,6 @@ async def create_log(
     return log
 
 
-async def count_logs(
-    session: AsyncSession,
-    log_type: str,
-    user: User | None = None,
-    target_id: UUID | None = None,
-    start_time: datetime | None = None,
-):
-    """
-    Purpose of this function is to mainly count log to enforce rate limit.
-    """
-
-    query = select(func.count(Log.id)).filter(Log.log_type == log_type)
-
-    if user:
-        query = query.filter(Log.user == user)
-
-    if target_id:
-        query = query.filter(Log.target_id == target_id)
-
-    if start_time:
-        query = query.filter(Log.created > start_time)
-
-    return await session.scalar(query)
-
-
 def anime_loadonly(statement):
     return statement.load_only(
         Anime.episodes_released,

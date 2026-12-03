@@ -1,10 +1,12 @@
 from app.common.schemas.comments import CommentContentTypeEnum
+from app.common.service.ratelimit import is_rate_limited
 from app.service import get_visible_content_by_slug
 from app.common.service.reviews import has_review
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import auth_required
 from app.models import Comment, User
 from app.database import get_session
+from datetime import timedelta
 from app.errors import Abort
 from fastapi import Depends
 from app import constants
@@ -71,10 +73,13 @@ async def validate_rate_limit(
         )
     ),
 ):
-    comments_limit = 100
-    comments_total = await service.count_comments_limit(session, author)
-
-    if comments_total >= comments_limit:
+    if await is_rate_limited(
+        session,
+        author,
+        constants.LOG_COMMENT_WRITE,
+        limit=100,
+        period=timedelta(hours=1),
+    ):
         raise Abort("comment", "rate-limit")
 
     return author
