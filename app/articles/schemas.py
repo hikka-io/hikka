@@ -51,7 +51,7 @@ class ArticleArgs(CustomModel):
         except ValidationError as e:
             raise ValueError(f"Invalid document structure: {e}") from e
 
-        max_length = 65536
+        max_length = constants.MAX_ARTICLE_LENGTH
 
         if calculate_document_length(document) > max_length:
             raise ValueError(

@@ -1,4 +1,3 @@
-from app.common.schemas.document import DocumentText, DocumentElement
 import string
 import copy
 
@@ -73,15 +72,17 @@ def generate_preview(raw_document, max_length=300):
     return _process_document(article_document)
 
 
-def calculate_document_length(elements: list[DocumentElement]) -> int:
+def calculate_document_length(elements: list[dict]) -> int:
+    """Return length of the text, formatting isn't counted"""
+
     total_length = 0
 
     for element in elements:
-        if isinstance(element, DocumentText):
-            total_length += len(element.text or "")
+        if "text" in element:
+            total_length += len(element["text"])
 
-        elif hasattr(element, "children"):
-            total_length += calculate_document_length(element.children)
+        elif "children" in element:
+            total_length += calculate_document_length(element["children"])
 
     return total_length
 
@@ -97,3 +98,16 @@ def find_document_images(elements: list[dict]) -> list[dict]:
             images.extend(find_document_images(element["children"]))
 
     return images
+
+
+def find_document_videos(elements: list[dict]) -> list[dict]:
+    videos = []
+
+    for element in elements:
+        if element.get("type") == "video":
+            videos.append(element)
+
+        if "children" in element:
+            videos.extend(find_document_videos(element["children"]))
+
+    return videos

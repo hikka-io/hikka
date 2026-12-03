@@ -67,6 +67,8 @@ from .content.genre import Genre
 from .content.company import CompanyAnime
 from .content.company import Company
 
+from .content.character import CharacterRelation
+from .content.character import CharacterMedia
 from .content.character import AnimeCharacter
 from .content.character import MangaCharacter
 from .content.character import NovelCharacter
@@ -175,6 +177,8 @@ __all__ = [
     "Genre",
     "CompanyAnime",
     "Company",
+    "CharacterRelation",
+    "CharacterMedia",
     "AnimeCharacter",
     "MangaCharacter",
     "NovelCharacter",

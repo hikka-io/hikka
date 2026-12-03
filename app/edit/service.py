@@ -3,6 +3,8 @@ from app.common.service.sort import build_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import with_loader_criteria
 from sqlalchemy.sql.selectable import Select
+from app.utils import round_datetime, utcnow
+from app.common.service import get_images
 from sqlalchemy.orm import joinedload
 from .utils import calculate_before
 from .utils import check_after
@@ -14,6 +16,7 @@ from sqlalchemy import (
     ScalarResult,
     inspect,
     select,
+    union,
     desc,
     func,
     and_,
@@ -27,20 +30,9 @@ from app.service import (
     create_log,
 )
 
-from .schemas import (
-    EditContentToDoEnum,
-    EditContentTypeEnum,
-    CharacterTodoArgs,
-    ContentToDoEnum,
-    EditSearchArgs,
-    PersonTodoArgs,
-    AnimeTodoArgs,
-    MangaTodoArgs,
-    NovelTodoArgs,
-    EditArgs,
-)
-
 from app.models import (
+    CharacterRelation,
+    CharacterMedia,
     AnimeCharacter,
     MangaCharacter,
     NovelCharacter,
@@ -62,18 +54,44 @@ from app.models import (
     Anime,
     Manga,
     Novel,
+    Image,
     Edit,
     User,
+    Log,
 )
 
+from .constants import (
+    FIRST_CONTENT_APPEARANCE_TO_MODEL,
+    CONTENT_TYPE_TO_EDIT_MODEL,
+    CHARACTER_TITLE_JOIN_MODELS,
+    CONTENT_TO_MODEL,
+)
 
-content_type_to_edit_class = {
-    constants.CONTENT_CHARACTER: CharacterEdit,
-    constants.CONTENT_PERSON: PersonEdit,
-    constants.CONTENT_ANIME: AnimeEdit,
-    constants.CONTENT_MANGA: MangaEdit,
-    constants.CONTENT_NOVEL: NovelEdit,
-}
+from .schemas import (
+    EditContentToDoEnum,
+    EditContentTypeEnum,
+    CharacterTodoArgs,
+    ContentToDoEnum,
+    EditSearchArgs,
+    PersonTodoArgs,
+    AnimeTodoArgs,
+    MangaTodoArgs,
+    NovelTodoArgs,
+    EditArgs,
+)
+
+from .utils import (
+    attach_images_to_edit,
+    remove_document_images,
+    get_sheet_image_urls,
+    get_media_values,
+    get_content_keys,
+    calculate_before,
+    merge_sheets,
+    attach_image,
+    get_changes,
+    is_attached,
+)
 
 
 # This would introduce some headache in the future
@@ -283,10 +301,17 @@ async def update_pending_edit(
         "after": edit.after,
     }
 
-    edit.before = calculate_before(edit.content, args.after)
     edit.description = args.description
     edit.updated = utcnow()
-    edit.after = args.after
+
+    if isinstance(edit.content, Character):
+        await save_proposal(
+            session, edit, edit.content, args.after, args.base
+        )
+
+    else:
+        edit.before = calculate_before(edit.content, args.after)
+        edit.after = args.after
 
     updated_edit = {
         "description": edit.description,
@@ -323,6 +348,10 @@ async def close_pending_edit(
     edit: Edit,
 ) -> Edit:
     """Close pending edit"""
+
+    if isinstance(edit.content, Character):
+        await freeze_character_edit(session, edit)
+        await release_edit_images(session, edit)
 
     edit.status = constants.EDIT_CLOSED
     edit.updated = utcnow()
@@ -364,15 +393,25 @@ async def accept_pending_edit(
     # We recalculate before here because field may have changed
     # Just in case, let's hope it won't happen on production
     # TODO: find better way to handle this behaviour
-    before = {}
 
-    for key, value in edit.after.items():
-        before[key] = getattr(content, key)
-        setattr(content, key, value)
+    # UPD: 02/12/26
+    # The before state is calculated on the frontend by comparing against the "live" character data.
+    # It is frozen and stored for logs purposes only after a moderator accepts or rejects the edit proposal.
+    if isinstance(content, Character):
+        await accept_character_edit(session, edit)
+    # Other content types still use the previous approach to calculating the before state.
+    else:
+        before = {}
 
-        if hasattr(content, "ignored_fields"):
-            if key not in content.ignored_fields:
-                content.ignored_fields.append(key)
+        for key, value in edit.after.items():
+            before[key] = getattr(content, key)
+            setattr(content, key, value)
+
+            if hasattr(content, "ignored_fields"):
+                if key not in content.ignored_fields:
+                    content.ignored_fields.append(key)
+
+        edit.before = before
 
     # Make sure content is marked to be updated in Meilisearch
     if hasattr(content, "needs_search_update"):
@@ -381,7 +420,6 @@ async def accept_pending_edit(
     edit.status = constants.EDIT_ACCEPTED
     edit.moderator = moderator
     edit.updated = utcnow()
-    edit.before = before
 
     edit.content_preview = generate_content_preview(
         edit.content_type,
@@ -411,9 +449,20 @@ async def create_pending_edit(
 ) -> AnimeEdit:
     """Create edit for given content with pending status"""
 
-    edit_model = content_type_to_edit_class[content_type]
+    edit_model = CONTENT_TYPE_TO_EDIT_MODEL[content_type]
 
-    before = calculate_before(content, args.after)
+    is_character = isinstance(content, Character)
+    before = {}
+    after = {}
+
+    # In the new flow, when a moderator opens a character edit proposal,
+    # they compare the proposed changes against the "live" data - the actual
+    # fields in the `characters` table.
+    # Therefore, there is no reason to save the "before" state.
+    # Merge strategy: Last-wins.
+    if not is_character:
+        before = calculate_before(content, args.after)
+        after = args.after
 
     now = utcnow()
 
@@ -423,7 +472,7 @@ async def create_pending_edit(
             "description": args.description,
             "content_type": content_type,
             "content_id": content.id,
-            "after": args.after,
+            "after": after,
             "author": author,
             "before": before,
             "created": now,
@@ -437,7 +486,12 @@ async def create_pending_edit(
     )
 
     session.add(edit)
-    await session.flush()
+
+    if is_character:
+        await session.flush()
+        await save_proposal(session, edit, content, args.after, args.base)
+
+    await session.commit()
 
     # If user marked edit as auto accept we should do that
     if args.auto:
@@ -468,6 +522,10 @@ async def deny_pending_edit(
     moderator: User,
 ) -> Edit:
     """Deny pending edit"""
+
+    if isinstance(edit.content, Character):
+        await freeze_character_edit(session, edit)
+        await release_edit_images(session, edit)
 
     edit.status = constants.EDIT_DENIED
     edit.moderator = moderator
@@ -567,6 +625,41 @@ async def content_todo(
         .limit(limit)
         .offset(offset)
     )
+
+
+async def count_created_edit_limit(session: AsyncSession, user: User) -> int:
+    return await session.scalar(
+        select(func.count())
+        .filter(
+            Log.log_type.in_(
+                [
+                    constants.LOG_EDIT_CREATE,
+                ]
+            )
+        )
+        .filter(Log.created > round_datetime(utcnow(), minutes=5))
+        .filter(Log.user == user)
+    )
+
+
+async def count_update_edit_limit(session: AsyncSession, user: User) -> int:
+    return await session.scalar(
+        select(func.count())
+        .filter(
+            Log.log_type.in_(
+                [
+                    constants.LOG_EDIT_UPDATE,
+                ]
+            )
+        )
+        .filter(Log.created > round_datetime(utcnow(), minutes=5))
+        .filter(Log.user == user)
+    )
+
+
+#############
+### ANIME ###
+#############
 
 
 async def get_todo_anime_list(
@@ -710,6 +803,9 @@ def todo_anime_filters(search: AnimeTodoArgs) -> tuple[list, list]:
 
     return and_filters, or_filters
 
+#############
+### MANGA ###
+#############
 
 async def get_todo_manga_list(
     session: AsyncSession,
@@ -842,6 +938,11 @@ def todo_manga_filters(search: MangaTodoArgs) -> tuple[list, list]:
         )
 
     return and_filters, or_filters
+
+
+#############
+### NOVEL ###
+#############
 
 
 async def get_todo_novel_list(
@@ -977,113 +1078,9 @@ def todo_novel_filters(search: NovelTodoArgs) -> tuple[list, list]:
     return and_filters, or_filters
 
 
-async def get_todo_character_list(
-    session: AsyncSession,
-    limit: int,
-    offset: int,
-    search: CharacterTodoArgs,
-    filter_slugs: list[str],
-) -> tuple[int, ScalarResult[Character]]:
-    and_filters, or_filters = todo_character_filters(search)
-    filters = [*and_filters]
-
-    if filter_slugs:
-        filters.append(Character.slug.in_(filter_slugs))
-
-    if or_filters:
-        filters.append(or_(*or_filters))
-
-    count_query = select(func.count(Character.id))
-    query = select(Character)
-
-    if search.content_type and search.content_slug:
-        content_joins = {
-            EditContentToDoEnum.content_anime: (
-                AnimeCharacter,
-                AnimeCharacter.anime_id,
-                Anime,
-            ),
-            EditContentToDoEnum.content_manga: (
-                MangaCharacter,
-                MangaCharacter.manga_id,
-                Manga,
-            ),
-            EditContentToDoEnum.content_novel: (
-                NovelCharacter,
-                NovelCharacter.novel_id,
-                Novel,
-            ),
-        }
-        model, column, content_model = content_joins[search.content_type]
-        content_id_subquery = (
-            select(content_model.id)
-            .filter(content_model.slug == search.content_slug)
-            .scalar_subquery()
-        )
-        join_condition = and_(
-            model.character_id == Character.id, column == content_id_subquery
-        )
-
-        count_query = count_query.join(model, join_condition)
-        query = query.join(model, join_condition)
-
-    total = await session.scalar(count_query.filter(*filters))
-
-    if not total:
-        return 0, []
-
-    data = await session.scalars(
-        query.filter(*filters)
-        .order_by(
-            *build_order_by(
-                search.sort,
-                order_mapping={
-                    "name_original": Character.name_ja,
-                    "name_ua": Character.name_ua,
-                    "name_en": Character.name_en,
-                },
-                tiebreaker=asc(Character.id),
-                nullable=["name_ua", "name_en", "name_original"],
-            )
-        )
-        .limit(limit)
-        .offset(offset)
-    )
-
-    return total, data
-
-
-def todo_character_filters(search: CharacterTodoArgs) -> tuple[list, list]:
-    and_filters = [Character.orphan == False]  # noqa: E712
-    or_filters = []
-
-    todo_field_columns = {
-        "name_ua": Character.name_ua,
-        "name_en": Character.name_en,
-        "name_original": Character.name_ja,
-        "description_ua": Character.description_ua,
-    }
-
-    for entry in search.fields:
-        negative = entry.startswith("-")
-        column = todo_field_columns[entry[1:] if negative else entry]
-        and_filters.append(
-            and_(column != None, column != "")  # noqa: E711
-            if negative
-            else or_(column == None, column == "")  # noqa: E711
-        )
-
-    if not search.fields:
-        or_filters = [
-            or_(Character.name_ua == None, Character.name_ua == ""),  # noqa: E711
-            or_(Character.name_en == None, Character.name_en == ""),  # noqa: E711
-            or_(Character.name_ja == None, Character.name_ja == ""),  # noqa: E711
-            or_(
-                Character.description_ua == None, Character.description_ua == ""
-            ),  # noqa: E711
-        ]
-
-    return and_filters, or_filters
+###############
+### PERSONS ###
+###############
 
 
 async def get_todo_person_list(
@@ -1143,18 +1140,7 @@ async def get_todo_person_list(
 
     data = await session.scalars(
         query.filter(*filters)
-        .order_by(
-            *build_order_by(
-                search.sort,
-                order_mapping={
-                    "name_original": Person.name_native,
-                    "name_ua": Person.name_ua,
-                    "name_en": Person.name_en,
-                },
-                tiebreaker=asc(Person.id),
-                nullable=["name_ua", "name_en", "name_original"],
-            )
-        )
+        .order_by(Person.id)
         .limit(limit)
         .offset(offset)
     )
@@ -1165,26 +1151,635 @@ async def get_todo_person_list(
 def todo_person_filters(search: PersonTodoArgs) -> tuple[list, list]:
     and_filters, or_filters = [], []
 
-    todo_field_columns = {
-        "name_ua": Person.name_ua,
-        "name_en": Person.name_en,
-        "name_original": Person.name_native,
-    }
+    if search.name_ua:
+        and_filters.append(Person.name_ua == None)                  # noqa: E711
 
-    for entry in search.fields:
-        negative = entry.startswith("-")
-        column = todo_field_columns[entry[1:] if negative else entry]
-        and_filters.append(
-            and_(column != None, column != "")  # noqa: E711
-            if negative
-            else or_(column == None, column == "")  # noqa: E711
+    if search.name_en:
+        and_filters.append(Person.name_en == None)                  # noqa: E711
+
+    if search.name_original:
+        and_filters.append(Person.name_native == None)              # noqa: E711
+
+    if not any([
+        search.name_ua,
+        search.name_en,
+        search.name_original,
+    ]):
+        or_filters = [
+            Person.name_ua == None,                                 # noqa: E711
+            Person.name_en == None,                                 # noqa: E711
+            Person.name_native == None,                             # noqa: E711
+        ]
+
+    return and_filters, or_filters
+
+
+##################
+### CHARACTERS ###
+#################   
+
+
+async def get_character_media(session: AsyncSession, character: Character):
+    result = await session.scalars(
+        select(CharacterMedia)
+        .filter(CharacterMedia.character_id == character.id)
+        .order_by(CharacterMedia.position)
+    )
+
+    return result.all()
+
+
+async def get_character_relations(session: AsyncSession, character: Character):
+    result = await session.scalars(
+        select(CharacterRelation)
+        .filter(CharacterRelation.character_id == character.id)
+        .options(joinedload(CharacterRelation.related))
+        .order_by(CharacterRelation.position, CharacterRelation.id)
+    )
+
+    return result.all()
+
+
+async def get_sheet(session: AsyncSession, character: Character) -> dict:
+    """Return everything what can be changed in the character"""
+
+    sheet = {}
+
+    for field in constants.CHARACTER_BASE_FIELDS:
+        sheet[field] = getattr(character, field)
+
+    for field, model in FIRST_CONTENT_APPEARANCE_TO_MODEL.items():
+        title_id = getattr(character, f"{field}_id")
+
+        if title_id is None:
+            sheet[field] = None
+            continue
+
+        slug = await session.scalar(
+            select(model.slug).filter(model.id == title_id)
         )
 
-    if not search.fields:
+        sheet[field] = {
+            "appearance_note": getattr(character, f"{field}_note"),
+            "slug": slug,
+        }
+
+    sheet["external"] = character.external
+    sheet["details"] = character.details
+    sheet["media"] = []
+    sheet["relations"] = []
+
+    for entry in await get_character_media(session, character):
+        sheet["media"].append(
+            {
+                "spoiler": entry.spoiler,
+                "url": entry.url,
+                "title": entry.title,
+            }
+        )
+
+    for entry in await get_character_relations(session, character):
+        sheet["relations"].append(
+            {
+                "character_role": entry.character_role,
+                "related_role": entry.related_role,
+                "slug": entry.related.slug,
+                "spoiler": entry.spoiler,
+            }
+        )
+
+    sheet["article"] = character.article
+    sheet["image"] = character.custom_image
+
+    return sheet
+
+
+async def get_characters_by_slugs(
+    session: AsyncSession, slugs: list[str]
+) -> dict[str, Character]:
+    result = await session.scalars(
+        select(Character).filter(
+            Character.orphan == False,  # noqa: E712
+            Character.slug.in_(slugs),
+        )
+    )
+
+    return {character.slug: character for character in result}
+
+
+def get_character_title_ids(link, link_id, character: Character):
+    """Titles of one content type the character appears in"""
+
+    return select(link_id).filter(link.character_id == character.id)
+
+
+def get_character_franchise_ids(character: Character):
+    """Franchises of all titles the character appears in"""
+
+    queries = []
+
+    for model, link, link_id in CHARACTER_TITLE_JOIN_MODELS:
+        title_ids = get_character_title_ids(link, link_id, character)
+
+        queries.append(
+            select(model.franchise_id).filter(
+                model.id.in_(title_ids),
+                model.franchise_id.is_not(None),
+            )
+        )
+
+    return union(*queries)
+
+
+def get_franchise_title_ids(model, link, link_id, character, franchise_ids):
+    """Titles of the character's franchises and the character's own titles"""
+
+    title_ids = get_character_title_ids(link, link_id, character)
+
+    return select(model.id).filter(
+        model.deleted == False,  # noqa: E712
+        or_(
+            model.franchise_id.in_(franchise_ids),
+            model.id.in_(title_ids),
+        ),
+    )
+
+
+async def get_franchise_character_ids(
+    session: AsyncSession, character: Character, slugs: list[str]
+) -> set[int]:
+    """Characters among the slugs which share a franchise or a title with the character"""
+
+    franchise_ids = get_character_franchise_ids(character)
+    queries = []
+
+    for model, link, link_id in CHARACTER_TITLE_JOIN_MODELS:
+        title_ids = get_franchise_title_ids(
+            model, link, link_id, character, franchise_ids
+        )
+
+        queries.append(
+            select(link.character_id).filter(link_id.in_(title_ids))
+        )
+
+    character_ids = union(*queries)
+
+    result = await session.scalars(
+        select(Character.id).filter(
+            Character.slug.in_(slugs),
+            Character.id.in_(character_ids),
+        )
+    )
+
+    return set(result)
+
+
+async def get_image_cache(
+    session: AsyncSession, urls: set[str]
+) -> dict[str, Image]:
+    image_cache = {}
+
+    for image in await get_images(session, list(urls)):
+        image_cache[image.url] = image
+
+    return image_cache
+
+
+async def get_detail_titles(session: AsyncSession, details: list[dict]) -> dict:
+    """Return existing titles used in the details"""
+
+    keys = get_content_keys(details)
+    titles = {}
+
+    for content_type, model in CONTENT_TO_MODEL.items():
+        slugs = [slug for key_type, slug in keys if key_type == content_type]
+
+        if len(slugs) == 0:
+            continue
+
+        result = await session.scalars(
+            select(model).filter(
+                model.deleted == False,  # noqa: E712
+                model.slug.in_(slugs),
+            )
+        )
+
+        for title in result:
+            titles[(content_type, title.slug)] = title
+
+    return titles
+
+
+async def save_media(
+    session: AsyncSession,
+    character: Character,
+    media: list[dict],
+    image_cache: dict[str, Image],
+):
+    existing = {}
+    urls = []
+
+    for entry in await get_character_media(session, character):
+        existing[entry.url] = entry
+
+    for item in media:
+        urls.append(item["url"])
+
+    for url, entry in existing.items():
+        if url not in urls:
+            await session.delete(entry)
+
+    for position, item in enumerate(media):
+        entry = existing.get(item["url"])
+
+        if entry is None:
+            entry = CharacterMedia(
+                **{
+                    **get_media_values(item, image_cache),
+                    "character_id": character.id,
+                }
+            )
+
+            session.add(entry)
+
+        entry.spoiler = item["spoiler"]
+        entry.title = item["title"]
+        entry.position = position
+
+
+async def save_relations(
+    session: AsyncSession, character: Character, relations: list[dict]
+):
+    slugs = [relation["slug"] for relation in relations]
+    characters = await get_characters_by_slugs(session, slugs)
+    existing = {}
+    saved = set()
+
+    for entry in await get_character_relations(session, character):
+        existing[(entry.related.slug, entry.related_role)] = entry
+
+    for position, relation in enumerate(relations):
+        key = (relation["slug"], relation["related_role"])
+        entry = existing.get(key)
+        saved.add(key)
+
+        if entry is None:
+            # Character may have disappeared while edit was pending
+            if relation["slug"] not in characters:
+                continue
+
+            entry = CharacterRelation(
+                **{
+                    "related_id": characters[relation["slug"]].id,
+                    "related_role": relation["related_role"],
+                    "character_id": character.id,
+                }
+            )
+
+            session.add(entry)
+
+        entry.character_role = relation["character_role"]
+        entry.spoiler = relation["spoiler"]
+        entry.position = position
+
+    for key, entry in existing.items():
+        if key not in saved:
+            await session.delete(entry)
+
+
+async def save_sheet(
+    session: AsyncSession,
+    character: Character,
+    sheet: dict,
+    image_cache: dict[str, Image],
+):
+    for field in constants.CHARACTER_BASE_FIELDS:
+        setattr(character, field, sheet[field])
+
+    for field, model in FIRST_CONTENT_APPEARANCE_TO_MODEL.items():
+        title = sheet[field]
+        appearance_note = None
+        title_id = None
+
+        if title is not None:
+            appearance_note = title["appearance_note"]
+
+            title_id = await session.scalar(
+                select(model.id).filter(model.slug == title["slug"])
+            )
+
+        setattr(character, f"{field}_note", appearance_note)
+        setattr(character, f"{field}_id", title_id)
+
+    await save_media(session, character, sheet["media"], image_cache)
+    await save_relations(session, character, sheet["relations"])
+
+    character.article = sheet["article"]
+    character.external = sheet["external"]
+    character.details = sheet["details"]
+
+    # Original image is shown when there is no uploaded one
+    custom_image = None
+
+    if sheet["image"] is not None:
+        custom_image = image_cache[sheet["image"]]
+
+    character.custom_image_relation = custom_image
+
+
+
+async def get_proposal(
+    session: AsyncSession,
+    character: Character,
+    after: dict,
+    client_base: dict | None,
+    stored_base: dict | None = None,
+) -> tuple[dict, dict]:
+    """Return base and full sheet with proposed changes"""
+
+    base = await get_sheet(session, character)
+
+    # Form may have been opened before someone else's edit was accepted
+    if client_base is not None:
+        base = {**base, **client_base}
+
+    # Pending edit keeps values its author has started from
+    if stored_base is not None:
+        base = {**base, **stored_base}
+
+    return base, {**base, **after}
+
+
+async def save_proposal(
+    session: AsyncSession,
+    edit: CharacterEdit,
+    character: Character,
+    after: dict,
+    client_base: dict | None,
+):
+    """Store only changed fields of the character sheet in the edit"""
+
+    stored_base = None
+    old_urls = set()
+
+    # Pending edit is being updated
+    if len(edit.before) > 0:
+        stored_base = edit.before
+
+        _, old_sheet = await get_proposal(
+            session, character, edit.after, None, stored_base
+        )
+
+        old_urls = get_sheet_image_urls(old_sheet)
+
+    base, sheet = await get_proposal(
+        session, character, after, client_base, stored_base
+    )
+
+    image_cache = await get_image_cache(session, get_sheet_image_urls(sheet))
+    attach_images_to_edit(image_cache.values(), edit)
+    edit.before, edit.after = get_changes(base, sheet)
+
+    # Only images uploaded for this edit can be deleted here
+    removed_urls = old_urls - get_sheet_image_urls(sheet)
+    removed = await get_image_cache(session, removed_urls)
+
+    for image in removed.values():
+        if is_attached(image, constants.CONTENT_SYSTEM_EDIT, edit.id):
+            image.deletion_request = True
+
+
+async def get_edit_sheets(
+    session: AsyncSession, character: Character, edit: CharacterEdit
+) -> tuple[dict, dict]:
+    """Return values author has started from and values author wants"""
+
+    current = await get_sheet(session, character)
+
+    base = {**current, **edit.before}
+    sheet = {**base, **edit.after}
+
+    return base, sheet
+
+
+async def get_merged_sheet(
+    session: AsyncSession,
+    character: Character,
+    base: dict,
+    sheet: dict,
+    lock: bool = False,
+) -> tuple[dict, dict, dict[str, Image]]:
+    """Return current sheet, sheet with merged changes and its images"""
+
+    query = (
+        select(Character)
+        .filter(Character.id == character.id)
+        .execution_options(populate_existing=True)
+    )
+
+    # Lock the character until the changes are merged into it
+    if lock:
+        query = query.with_for_update(of=Character)
+
+    character = await session.scalar(query)
+    current = await get_sheet(session, character)
+
+    # Merge changes into current sheet and leave out deleted images
+    result = merge_sheets(base, sheet, current)
+    image_cache = await get_image_cache(session, get_sheet_image_urls(result))
+    missing = set()
+
+    for url in get_sheet_image_urls(result):
+        image = image_cache.get(url)
+
+        if image is None or image.deleted is not None:
+            missing.add(url)
+
+    if len(missing) > 0:
+        media = []
+
+        for entry in result["media"]:
+            if entry["url"] not in missing:
+                media.append(entry)
+
+        result["media"] = media
+
+        if result["article"] is not None:
+            document = remove_document_images(result["article"], missing)
+            result["article"] = document or None
+
+        if result["image"] in missing:
+            result["image"] = None
+
+    return current, result, image_cache
+
+
+async def accept_character_edit(session: AsyncSession, edit: CharacterEdit):
+    character = edit.content
+    base, sheet = await get_edit_sheets(session, character, edit)
+
+    current, result, image_cache = await get_merged_sheet(
+        session, character, base, sheet, lock=True
+    )
+
+    before, after = get_changes(current, result)
+
+    current_urls = get_sheet_image_urls(current)
+    result_urls = get_sheet_image_urls(result)
+    removed = await get_image_cache(session, current_urls - result_urls)
+
+    for url in result_urls:
+        image = image_cache[url]
+        image.deletion_request = False
+
+        attach_image(image, constants.CONTENT_CHARACTER, character.id)
+
+    for image in removed.values():
+        image.deletion_request = True
+
+    # Images of the edit which were left out by the merge are not needed
+    await release_edit_images(session, edit)
+
+    await save_sheet(session, character, result, image_cache)
+
+    character.needs_search_update = True
+    edit.before = before
+    edit.after = after
+
+
+async def release_edit_images(session: AsyncSession, edit: CharacterEdit):
+    """Images uploaded for the edit and not used by the character are not needed"""
+
+    images = await session.scalars(
+        select(Image).filter(
+            Image.attachment_content_type == constants.CONTENT_SYSTEM_EDIT,
+            Image.attachment_content_id == edit.id,
+        )
+    )
+
+    for image in images:
+        image.deletion_request = True
+
+
+async def freeze_character_edit(session: AsyncSession, edit: CharacterEdit):
+    """Store changes the way moderators see them, before edit is finished"""
+
+    # Pending edit is compared with the live character, finished edit
+    # is shown only from its own before and after, so they must not change
+    character = edit.content
+    base, sheet = await get_edit_sheets(session, character, edit)
+
+    current, result, _ = await get_merged_sheet(
+        session, character, base, sheet
+    )
+
+    before, after = get_changes(current, result)
+
+    # Live character already has every change, keep what was proposed
+    if len(after) == 0:
+        return
+
+    edit.before = before
+    edit.after = after
+
+
+async def get_todo_character_list(
+    session: AsyncSession,
+    limit: int,
+    offset: int,
+    search: CharacterTodoArgs,
+    filter_slugs: list[str],
+) -> tuple[int, ScalarResult[Character]]:
+    and_filters, or_filters = todo_character_filters(search)
+    filters = [*and_filters]
+
+    if filter_slugs:
+        filters.append(Character.slug.in_(filter_slugs))
+
+    if or_filters:
+        filters.append(or_(*or_filters))
+
+    count_query = select(func.count(Character.id))
+    query = select(Character)
+
+    if search.content_type and search.content_slug:
+        content_joins = {
+            EditContentToDoEnum.content_anime: (
+                AnimeCharacter,
+                AnimeCharacter.anime_id,
+                Anime,
+            ),
+            EditContentToDoEnum.content_manga: (
+                MangaCharacter,
+                MangaCharacter.manga_id,
+                Manga,
+            ),
+            EditContentToDoEnum.content_novel: (
+                NovelCharacter,
+                NovelCharacter.novel_id,
+                Novel,
+            ),
+        }
+        model, column, content_model = content_joins[search.content_type]
+        content_id_subquery = (
+            select(content_model.id)
+            .filter(content_model.slug == search.content_slug)
+            .scalar_subquery()
+        )
+        join_condition = and_(
+            model.character_id == Character.id, column == content_id_subquery
+        )
+
+        count_query = count_query.join(model, join_condition)
+        query = query.join(model, join_condition)
+
+    total = await session.scalar(count_query.filter(*filters))
+
+    if not total:
+        return 0, []
+
+    data = await session.scalars(
+        query.filter(*filters)
+        .order_by(Character.id)
+        .limit(limit)
+        .offset(offset)
+    )
+
+    return total, data
+
+
+def todo_character_filters(search: CharacterTodoArgs) -> tuple[list, list]:
+    and_filters, or_filters = [], []
+
+    # TODO: Description will be moved to the "article" field over time
+    no_description = and_(
+        Character.description_ua.is_(None),
+        Character.article.is_(None),
+    )
+
+    if search.name_ua:
+        and_filters.append(Character.name_ua == None)               # noqa: E711
+
+    if search.name_en:
+        and_filters.append(Character.name_en == None)               # noqa: E711
+
+    if search.name_original:
+        and_filters.append(Character.name_ja == None)               # noqa: E711
+
+    if search.description_ua:
+        and_filters.append(no_description)
+
+    if not any([
+        search.name_ua,
+        search.name_en,
+        search.name_original,
+        search.description_ua,
+    ]):
         or_filters = [
-            or_(Person.name_ua == None, Person.name_ua == ""),  # noqa: E711
-            or_(Person.name_en == None, Person.name_en == ""),  # noqa: E711
-            or_(Person.name_native == None, Person.name_native == ""),  # noqa: E711
+            Character.name_ua == None,                              # noqa: E711
+            Character.name_en == None,                              # noqa: E711
+            Character.name_ja == None,                              # noqa: E711
+            no_description,
         ]
 
     return and_filters, or_filters

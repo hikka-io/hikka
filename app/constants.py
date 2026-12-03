@@ -170,6 +170,44 @@ EDIT_ACCEPTED = "accepted"
 EDIT_DENIED = "denied"
 EDIT_CLOSED = "closed"
 
+# Statuses for changes in the character edits
+DIFF_UNCHANGED = "unchanged"
+DIFF_CHANGED = "changed"
+DIFF_REMOVED = "removed"
+DIFF_ADDED = "added"
+
+# Length of the text in the article without formatting
+MAX_ARTICLE_LENGTH = 65536
+# Limiting length of the links, just in case of abuse of query parameters
+MAX_LINK_LENGTH = 256
+
+# Validation of character extended information fields
+MAX_CHARACTER_RELATIONS = 20
+MAX_CHARACTER_EXTERNAL_MEDIA = 20
+MAX_CHARACTER_DETAILS = 50
+MAX_CHARACTER_DETAIL_VALUES = 20
+MAX_CHARACTER_IMAGES = 20
+MAX_CHARACTER_EXTERNAL_LINKS = 20
+
+# Fields which are stored directly in the character
+CHARACTER_BASE_FIELDS = [
+    "description_ua",
+    "spoiler_names",
+    "synonyms",
+    "name_ja",
+    "name_en",
+    "name_ua",
+]
+
+# Fields that requires json parsing or sql joins to validate
+CHARACTER_SHEET_FIELDS = [
+    "article",
+    "details",
+    "external",
+    "media",
+    "relations",
+]
+
 # Special stub for feed filter since some articles may not have any content
 NO_CONTENT = "no_content"
 
@@ -544,6 +582,11 @@ ROLES = {
 UPLOAD_AVATAR = "avatar"
 UPLOAD_COVER = "cover"
 UPLOAD_ATTACHMENT = "attachment"
+UPLOAD_CHARACTER_IMAGE = "character_image"
+
+# Media types, everything except images is stored outside of our servers
+MEDIA_YOUTUBE = "youtube"
+MEDIA_IMAGE = "image"
 
 # Todo types
 TODO_SYNOPSIS_UA = "synopsis_ua"

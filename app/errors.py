@@ -206,6 +206,36 @@ errors = {
         "invalid-field": ["Invalid field", "Погане поле", 400],
         "not-found": ["Edit not found", "Правка не знайдена", 404],
         "empty-edit": ["Empty edit", "Пуста правка", 400],
+        "bad-image-url": [
+            "Bad image url",
+            "Погане посилання на зображення",
+            400,
+        ],
+        "bad-relation": [
+            "Not related character",
+            "Не повʼязаний персонаж",
+            400,
+        ],
+        "relation-other-franchise": [
+            "Related character is not from the same franchise",
+            "Повʼязаний персонаж не з тієї ж франшизи",
+            400,
+        ],
+        "bad-first-title": [
+            "Character doesn't appear in this title",
+            "Персонаж не зʼявляється в цьому тайтлі",
+            400,
+        ],
+        "bad-detail-content": [
+            "Content linked to the detail not found",
+            "Контент, вказаний у деталях, не знайдено",
+            400,
+        ],
+        "limit-reached": [
+            "Too much media, relations, details or links",
+            "Забагато медіа, звʼязків, деталей чи посилань",
+            400,
+        ],
     },
     "comment": {
         "author-not-found": [

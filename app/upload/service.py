@@ -84,8 +84,12 @@ async def process_upload_file(
 
         user.cover_image = image
 
-    if upload_type == constants.UPLOAD_ATTACHMENT:
-        image.used = False
+        # Content claims these images later
+        if upload_type == constants.UPLOAD_ATTACHMENT:
+            image.used = False
+
+        if upload_type == constants.UPLOAD_CHARACTER_IMAGE:
+            image.used = False
 
     session.add_all([image])
     await session.flush()

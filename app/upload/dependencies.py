@@ -31,6 +31,10 @@ async def validate_upload_rate_limit(
     if upload_type == constants.UPLOAD_ATTACHMENT:
         upload_permissions = [constants.PERMISSION_UPLOAD_ATTACHMENT]
 
+    # Main image of a character is uploaded only to propose it in an edit
+    if upload_type == constants.UPLOAD_CHARACTER_IMAGE:
+        upload_permissions = [constants.PERMISSION_EDIT_CREATE]
+
     if not upload_permissions:
         raise Abort("upload", "missconfigured-permission")
 
@@ -102,6 +106,11 @@ async def validate_upload_file(
 
     if upload_type == constants.UPLOAD_COVER:
         if width != 1500 or height != 500:
+            raise Abort("upload", "bad-resolution")
+
+    # Main image of a character, cropped to the poster ratio
+    if upload_type == constants.UPLOAD_CHARACTER_IMAGE:
+        if width != 560 or height != 800:
             raise Abort("upload", "bad-resolution")
 
     if upload_type == constants.UPLOAD_ATTACHMENT:

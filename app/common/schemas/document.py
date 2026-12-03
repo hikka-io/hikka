@@ -1,9 +1,12 @@
 from pydantic import AnyUrl, UrlConstraints
 from typing import Annotated, Literal
+from app.common.utils.links import is_text_link, is_valid_link
+from app.common.utils.youtube import get_youtube_id
 from pydantic import field_validator
 from app.schemas import CustomModel
-from pydantic import Field, HttpUrl
+from pydantic import Field, AnyUrl
 from urllib.parse import urlparse
+from typing import Literal
 from enum import Enum
 
 
@@ -40,6 +43,14 @@ class DocumentLink(DocumentNode):
     children: list["DocumentElement"]
     url: DocumentLinkUrl
     type: Literal["a"]
+
+    @field_validator("url")
+    @classmethod
+    def check_url(cls, url: str) -> str:
+        if not is_text_link(url):
+            raise ValueError("Invalid link url")
+
+        return url
 
 
 class DocumentParagraph(DocumentNode):
@@ -100,21 +111,21 @@ class DocumentH5(DocumentNode):
 class DocumentImage(DocumentNode):
     children: list[DocumentText] = Field(max_length=1)
     type: Literal["image"]
-    url: HttpUrl
+    url: AnyUrl
 
 
 class DocumentVideo(DocumentNode):
     children: list[DocumentText] = Field(max_length=1)
     type: Literal["video"]
-    url: HttpUrl
+    url: AnyUrl
 
     @field_validator("url")
     @classmethod
-    def check_url(cls, url: HttpUrl) -> HttpUrl:
+    def check_url(cls, url: AnyUrl) -> AnyUrl:
         hostname = urlparse(str(url)).hostname
 
         if not hostname or not any(
-            endpoint == hostname for endpoint in ["youtube.com"]
+            endpoint in hostname for endpoint in ["youtube.com"]
         ):
             raise ValueError("Invalid video url")
 
