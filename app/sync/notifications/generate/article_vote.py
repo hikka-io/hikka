@@ -42,7 +42,7 @@ async def generate_article_vote(session: AsyncSession, log: Log):
     if await service.count_notifications_spam(
         session,
         article.author_id,
-        user.username,
+        log.user_id,
         notification_type,
         log.created - timedelta(hours=6),
         article.slug,  # For articles we check via slug instead of reference

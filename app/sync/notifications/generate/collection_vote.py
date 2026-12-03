@@ -41,7 +41,7 @@ async def generate_collection_vote(session: AsyncSession, log: Log):
     if await service.count_notifications_spam(
         session,
         collection.author_id,
-        user.username,
+        log.user_id,
         notification_type,
         log.created - timedelta(hours=6),
         collection.reference,

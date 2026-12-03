@@ -45,7 +45,7 @@ async def generate_comment_vote(session: AsyncSession, log: Log):
     if await service.count_notifications_spam(
         session,
         comment.author_id,
-        user.username,
+        log.user_id,
         notification_type,
         log.created - timedelta(hours=6),
         comment.content.slug,

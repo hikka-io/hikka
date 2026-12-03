@@ -48,9 +48,15 @@ async def set_vote(
     vote_model = content_type_to_vote_class[content_type]
     now = utcnow()
 
+    vote = await get_vote(session, content_type, content, user)
+
+    # Same score again changes nothing and isn't logged
+    if vote and vote.score == user_score:
+        return vote
+
     # Create vote record if missing, parallel requests may get here
     # at the same time so unique index decides which one creates it
-    if not (vote := await get_vote(session, content_type, content, user)):
+    if not vote:
         vote = await insert_or_skip(
             session,
             vote_model,

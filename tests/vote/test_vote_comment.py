@@ -69,6 +69,18 @@ async def test_vote_comment(
     await test_session.refresh(comment)
     assert comment.vote_score == -2
 
+    # Repeating the same vote changes nothing and isn't logged
+    await request_vote(
+        client,
+        get_dummy_token,
+        constants.CONTENT_COMMENT,
+        comment_reference,
+        -1,
+    )
+
+    await test_session.refresh(comment)
+    assert comment.vote_score == -2
+
     # Let's check total number of created vote logs because why not
     vote_logs_count = await test_session.scalar(
         select(func.count(Log.id)).filter(

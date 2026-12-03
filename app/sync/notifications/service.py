@@ -14,6 +14,7 @@ from app.models import (
     Anime,
     Edit,
     User,
+    Log,
 )
 
 
@@ -59,18 +60,23 @@ async def get_notified_user_ids(
 
 async def count_notifications_spam(
     session: AsyncSession,
-    user_id: User,
-    username: str,
+    user_id: UUID,
+    initiator_user_id: UUID,
     notification_type: str,
     since: datetime,
     slug: str = None,
     content_type: str = None,
 ):
-    query = select(func.count(Notification.id)).filter(
-        Notification.notification_type == notification_type,
-        Notification.data.op("->>")("username") == username,
-        Notification.user_id == user_id,
-        Notification.created > since,
+    # Initiator comes from the log since anonymous notifications don't store it
+    query = (
+        select(func.count(Notification.id))
+        .join(Log, Log.id == Notification.log_id)
+        .filter(
+            Notification.notification_type == notification_type,
+            Notification.user_id == user_id,
+            Notification.created > since,
+            Log.user_id == initiator_user_id,
+        )
     )
 
     if slug is not None:

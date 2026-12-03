@@ -34,3 +34,26 @@ async def test_vote_comment_notification(
     response = await request_notifications(client, get_test_token)
 
     assert response.json()["list"][0]["initiator_user"] is None
+
+    # Downvoting again, even after removing the vote, doesn't notify again
+    for score in [-1, 0, -1]:
+        await request_vote(
+            client,
+            get_dummy_token,
+            constants.CONTENT_COMMENT,
+            comment_reference,
+            score,
+        )
+
+    await helpers.run_pipeline(test_session)
+
+    response = await request_notifications(client, get_test_token)
+
+    vote_notifications = [
+        notification
+        for notification in response.json()["list"]
+        if notification["notification_type"]
+        == constants.NOTIFICATION_COMMENT_VOTE
+    ]
+
+    assert len(vote_notifications) == 1

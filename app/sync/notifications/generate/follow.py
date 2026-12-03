@@ -36,7 +36,7 @@ async def generate_follow(session: AsyncSession, log: Log):
     if await service.count_notifications_spam(
         session,
         log.target_id,
-        user.username,
+        log.user_id,
         notification_type,
         log.created - timedelta(hours=6),
     ):
