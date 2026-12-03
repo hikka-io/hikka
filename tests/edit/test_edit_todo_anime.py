@@ -132,6 +132,12 @@ async def test_todo_anime_list_filter_by_invalid_years(client, aggregator_anime)
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "system:validation_error"
 
+    # Years outside of 1900-2100 are refused too
+    response = await request_todo_anime_list(client, {"years": [-5, 2020]})
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"
+
 
 # These tests load aggregator_anime_info, which fills in most title/synopsis
 # fields. To keep the facet filters (rating/genres/studios) under test from

@@ -38,3 +38,23 @@ async def test_anime_filter_years(
 
     assert response.json()["code"] == "system:validation_error"
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    # Years outside of 1900-2100 are refused before any query is built
+    response = await request_anime_search(
+        client, {"years": [1, 3_000_000_000], "include_multiseason": True}
+    )
+
+    assert response.json()["code"] == "system:validation_error"
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    # Widest allowed range still works with multiseason titles
+    response = await request_anime_search(
+        client,
+        {
+            "years": [1900, 2100],
+            "include_multiseason": True,
+            "season": ["winter", "fall"],
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK

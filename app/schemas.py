@@ -5,7 +5,7 @@ from pydantic import PlainSerializer
 from pydantic import Field, EmailStr
 from pydantic import field_validator
 from pydantic import BeforeValidator
-from pydantic import PositiveInt
+from app.common.fields import Year
 from typing import Annotated
 from . import constants
 from enum import Enum
@@ -76,7 +76,7 @@ class ExternalTypeEnum(str, Enum):
 
 # Mixins
 class YearsMixin:
-    years: list[PositiveInt | None] | None = Field(
+    years: list[Year | None] | None = Field(
         default=[None, None],
         examples=[[2000, 2020]],
     )
@@ -101,14 +101,12 @@ class YearsMixin:
 
 
 class YearsSeasonsMixin:
-    years: list[tuple[SeasonEnum, PositiveInt]] | list[PositiveInt | None] = (
-        Field(
-            default=[None, None],
-            examples=[
-                [2014, 2024],
-                [["summer", 2014], ["winter", 2024]],
-            ],
-        )
+    years: list[tuple[SeasonEnum, Year]] | list[Year | None] = Field(
+        default=[None, None],
+        examples=[
+            [2014, 2024],
+            [["summer", 2014], ["winter", 2024]],
+        ],
     )
 
     @field_validator("years")

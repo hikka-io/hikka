@@ -5,6 +5,7 @@ from app.common.schemas.person import PersonResponse
 from app.common.schemas.user import UserResponse
 from pydantic import Field, field_validator
 from app.schemas import datetime_pd
+from app.common.fields import Year
 from app.utils import check_sort
 from app import constants
 from enum import Enum
@@ -164,7 +165,7 @@ class AnimeTodoArgs(QuerySearchArgs, PaginationArgs):
     season: list[SeasonEnum] = []
     status: list[ContentStatusEnum] = []
     rating: list[AnimeAgeRatingEnum] = []
-    years: list[int | None] = Field(
+    years: list[Year | None] = Field(
         default=[None, None], min_length=2, max_length=2
     )
     genres: list[str] = []
@@ -227,7 +228,7 @@ class MangaTodoArgs(QuerySearchArgs, PaginationArgs):
     fields: list[str] = []
     sort: list[str] = []
     status: list[ContentStatusEnum] = []
-    years: list[int | None] = Field(
+    years: list[Year | None] = Field(
         default=[None, None], min_length=2, max_length=2
     )
     genres: list[str] = []
@@ -290,7 +291,7 @@ class NovelTodoArgs(QuerySearchArgs, PaginationArgs):
     fields: list[str] = []
     sort: list[str] = []
     status: list[ContentStatusEnum] = []
-    years: list[int | None] = Field(
+    years: list[Year | None] = Field(
         default=[None, None], min_length=2, max_length=2
     )
     genres: list[str] = []
