@@ -11,11 +11,12 @@ from . import service
 
 
 async def update_article_settings(index):
-    await index.update_settings(
+    await service.update_settings(
+        index,
         MeilisearchSettings(
             searchable_attributes=["title"],
             displayed_attributes=["id", "title", "slug"],
-        )
+        ),
     )
 
 

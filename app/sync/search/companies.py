@@ -11,7 +11,8 @@ from . import service
 
 
 async def update_companies_settings(index):
-    await index.update_settings(
+    await service.update_settings(
+        index,
         MeilisearchSettings(
             filterable_attributes=["favorites", "is_studio", "is_producer"],
             searchable_attributes=["name"],
@@ -22,7 +23,7 @@ async def update_companies_settings(index):
             ],
             sortable_attributes=["favorites"],
             distinct_attribute="slug",
-        )
+        ),
     )
 
 

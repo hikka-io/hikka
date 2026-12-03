@@ -10,7 +10,8 @@ from . import service
 
 
 async def update_characters_settings(index):
-    await index.update_settings(
+    await service.update_settings(
+        index,
         MeilisearchSettings(
             filterable_attributes=["favorites"],
             searchable_attributes=[
@@ -30,7 +31,7 @@ async def update_characters_settings(index):
             ],
             sortable_attributes=["favorites"],
             distinct_attribute="slug",
-        )
+        ),
     )
 
 

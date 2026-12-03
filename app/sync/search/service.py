@@ -1,4 +1,31 @@
+from meilisearch_python_sdk.models.settings import MeilisearchSettings
+from meilisearch_python_sdk.errors import MeilisearchApiError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+async def update_settings(index, settings: MeilisearchSettings):
+    try:
+        current = (await index.get_settings()).model_dump()
+
+    except MeilisearchApiError as error:
+        # Settings update creates missing index
+        if error.code != "index_not_found":
+            raise
+
+        current = {}
+
+    for field, value in settings.model_dump(exclude_none=True).items():
+        current_value = current.get(field)
+
+        # Meilisearch returns these sorted alphabetically
+        if field in ["filterable_attributes", "sortable_attributes"]:
+            value, current_value = sorted(value), sorted(current_value or [])
+
+        # Each update is a Meilisearch task even when nothing changes
+        if value != current_value:
+            await index.update_settings(settings)
+            print(f"Meilisearch: updated {index.uid} settings")
+            return
 
 
 async def get_documents(

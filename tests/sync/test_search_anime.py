@@ -1,14 +1,19 @@
+from meilisearch_python_sdk.errors import MeilisearchApiError
 from app.sync.search.anime import anime_document_ids_delete
+from app.sync.search.anime import update_anime_settings
 from app.sync.search.anime import anime_documents
 from app.sync.search import service
 from sqlalchemy import select, func
 from app.models import Anime
+from httpx import Response
 
 
 class FakeIndex:
     uid = "anime"
 
     def __init__(self):
+        self.settings_updates = []
+        self.settings = None
         self.batches = []
         self.deleted = []
 
@@ -17,6 +22,26 @@ class FakeIndex:
 
     async def delete_documents(self, ids):
         self.deleted.extend(ids)
+
+    async def get_settings(self):
+        if self.settings is None:
+            raise MeilisearchApiError(
+                "Index not found",
+                Response(404, json={"code": "index_not_found"}),
+            )
+
+        return self.settings
+
+    async def update_settings(self, settings):
+        self.settings_updates.append(settings)
+
+        # Meilisearch keeps these sorted alphabetically
+        self.settings = settings.model_copy(
+            update={
+                "filterable_attributes": sorted(settings.filterable_attributes),
+                "sortable_attributes": sorted(settings.sortable_attributes),
+            }
+        )
 
 
 async def test_search_anime_sync(test_session, aggregator_anime):
@@ -61,3 +86,23 @@ async def test_search_anime_sync(test_session, aggregator_anime):
 
     assert index.deleted == [anime.content_id]
     assert anime.needs_search_update is False
+
+
+async def test_search_anime_settings():
+    index = FakeIndex()
+
+    # Missing index gets its settings
+    await update_anime_settings(index)
+    assert len(index.settings_updates) == 1
+
+    # Same settings in Meilisearch order aren't sent again
+    await update_anime_settings(index)
+    assert len(index.settings_updates) == 1
+
+    # Settings changed outside of sync are put back
+    index.settings = index.settings.model_copy(
+        update={"searchable_attributes": ["title_ua"]}
+    )
+
+    await update_anime_settings(index)
+    assert len(index.settings_updates) == 2

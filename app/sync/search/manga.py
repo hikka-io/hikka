@@ -11,7 +11,8 @@ from . import service
 
 
 async def update_manga_settings(index):
-    await index.update_settings(
+    await service.update_settings(
+        index,
         MeilisearchSettings(
             filterable_attributes=[
                 "translated_ua",
@@ -57,7 +58,7 @@ async def update_manga_settings(index):
                 "sort",
                 "exactness",
             ],
-        )
+        ),
     )
 
 

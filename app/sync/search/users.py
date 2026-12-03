@@ -11,14 +11,15 @@ from . import service
 
 
 async def update_user_settings(index):
-    await index.update_settings(
+    await service.update_settings(
+        index,
         MeilisearchSettings(
             searchable_attributes=["username"],
             filterable_attributes=["created"],
             displayed_attributes=["username"],
             sortable_attributes=["created"],
             distinct_attribute="username",
-        )
+        ),
     )
 
 

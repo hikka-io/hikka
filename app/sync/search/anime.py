@@ -12,7 +12,8 @@ from . import service
 
 
 async def update_anime_settings(index):
-    await index.update_settings(
+    await service.update_settings(
+        index,
         MeilisearchSettings(
             filterable_attributes=[
                 "episodes_released",
@@ -81,7 +82,7 @@ async def update_anime_settings(index):
                 "sort",
                 "exactness",
             ],
-        )
+        ),
     )
 
 
