@@ -1,12 +1,12 @@
 from app.sync.ranking.collections import rebuild_collection_ranking
-from app.sync.ranking.collections import queue_collection_ranking
 from client_requests import request_create_collection
 from client_requests import request_comments_write
 from app.utils import calculate_collection_ranking
-from app.models import Collection, SyncUpdate, Log
+from app.models import Collection, SyncUpdate
 from app.sync.pipeline import run_updates
 from sqlalchemy import select, update
 from app import constants
+import helpers
 
 
 async def test_collection_ranking(
@@ -62,14 +62,17 @@ async def test_collection_ranking(
     )
 
     await test_session.execute(update(Collection).values(system_ranking=0))
-
-    for log in await test_session.scalars(select(Log)):
-        await queue_collection_ranking(test_session, log)
-
     await test_session.commit()
 
+    await helpers.run_pipeline(test_session)
+
     # Comment log is queued under its collection
-    updates = await test_session.scalars(select(SyncUpdate))
+    updates = await test_session.scalars(
+        select(SyncUpdate).filter(
+            SyncUpdate.name == constants.SYNC_UPDATE_COLLECTION_RANKING
+        )
+    )
+
     assert [entry.key for entry in updates] == [reference]
 
     assert (

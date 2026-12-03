@@ -1,5 +1,6 @@
 from app.models import SystemTimestamp, SyncFailure, Log
 from unittest.mock import patch, AsyncMock
+from app.sync.pipeline.actions import actions
 from app.sync.pipeline import process_logs
 from datetime import timedelta
 from sqlalchemy import select
@@ -156,3 +157,11 @@ async def test_pipeline_temporary_error(test_session):
 
     cursor = await get_cursor(test_session)
     assert cursor.timestamp == base + timedelta(seconds=1)
+
+
+def test_pipeline_action_names():
+    # Failures and alerts are tracked by action name
+    action_funcs = {func for funcs in actions.values() for func in funcs}
+    names = [action_func.__name__ for action_func in action_funcs]
+
+    assert len(names) == len(set(names))

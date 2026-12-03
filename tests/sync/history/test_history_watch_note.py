@@ -1,9 +1,9 @@
-from app.sync.history import generate_history
 from sqlalchemy import select, func
 from app.models import Log, History
 from datetime import datetime
 from app import constants
 from uuid import uuid4
+import helpers
 
 
 async def test_history_watch_note(test_session, create_test_user):
@@ -33,7 +33,7 @@ async def test_history_watch_note(test_session, create_test_user):
     assert logs_count == 1
 
     # Generate history
-    await generate_history(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Count history (it should be empty)
     history_count = await test_session.scalar(select(func.count(History.id)))

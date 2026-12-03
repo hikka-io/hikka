@@ -1,9 +1,7 @@
+from app.models.system.notification import Notification
 from sqlalchemy import func, select
 from starlette import status
-
 from app import constants
-from app.models.system.notification import Notification
-from app.sync.notifications import generate_notifications
 import helpers
 
 from tests.client_requests import (
@@ -45,7 +43,7 @@ async def test_notification_thirdparty_login(client, test_token, test_session):
     )
     assert response.status_code == status.HTTP_200_OK
 
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     notifications_count = await test_session.scalar(
         select(func.count(Notification.id)).filter(
@@ -70,8 +68,8 @@ async def test_notification_thirdparty_login(client, test_token, test_session):
     assert notification.data["scope"] == scope
 
     # Processing same logs again doesn't duplicate notification
-    await helpers.reset_system_timestamp(test_session, "notifications")
-    await generate_notifications(test_session)
+    await helpers.reset_system_timestamp(test_session, "pipeline")
+    await helpers.run_pipeline(test_session)
 
     notifications_count = await test_session.scalar(
         select(func.count(Notification.id)).filter(

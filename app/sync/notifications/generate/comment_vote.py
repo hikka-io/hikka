@@ -9,6 +9,9 @@ from .. import service
 async def generate_comment_vote(session: AsyncSession, log: Log):
     notification_type = constants.NOTIFICATION_COMMENT_VOTE
 
+    if log.data["content_type"] != constants.CONTENT_COMMENT:
+        return
+
     # If there for some reason no comment - we should fail gracefully
     if not (comment := await service.get_comment(session, log.target_id)):
         return

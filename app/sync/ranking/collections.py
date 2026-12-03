@@ -1,10 +1,8 @@
+from app.sync.pipeline import queue_update, run_updates
 from app.utils import calculate_collection_ranking
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.service import get_system_timestamp
-from app.sync.pipeline import queue_update
-from sqlalchemy import select, asc, func
 from app.database import sessionmanager
-from datetime import datetime
+from sqlalchemy import select, func
 from app import constants
 from uuid import UUID
 
@@ -96,45 +94,15 @@ async def rebuild_collection_ranking(
     session.add(collection)
 
 
-async def recalculate_ranking(session: AsyncSession):
-    # Get system timestamp for latest ranking update
-    system_timestamp = await get_system_timestamp(
-        session, "ranking", datetime(2024, 1, 13)
-    )
-
-    # Get new logs that were created since last update
-    logs = await session.scalars(
-        select(Log)
-        .filter(
-            Log.log_type.in_(
-                [
-                    constants.LOG_FAVOURITE,
-                    constants.LOG_FAVOURITE_REMOVE,
-                    constants.LOG_COMMENT_WRITE,
-                    constants.LOG_COMMENT_HIDE,
-                    constants.LOG_VOTE_SET,
-                ]
-            )
-        )
-        .filter(Log.created > system_timestamp.timestamp)
-        .order_by(asc(Log.created))
-    )
-
-    for log in logs:
-        # We set timestamp here because after thay it won't be set due to continue
-        system_timestamp.timestamp = log.created
-
-        if collection_id := await get_log_collection_id(session, log):
-            await rebuild_collection_ranking(session, collection_id)
-
-    await session.commit()
-
-
 async def update_ranking():
-    """Recalculare user generated content ranking from logs"""
+    """Rebuild queued collection rankings"""
 
     async with sessionmanager.session() as session:
-        await recalculate_ranking(session)
+        await run_updates(
+            session,
+            constants.SYNC_UPDATE_COLLECTION_RANKING,
+            rebuild_collection_ranking,
+        )
 
 
 async def update_ranking_all():

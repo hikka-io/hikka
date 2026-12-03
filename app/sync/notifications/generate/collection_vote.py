@@ -8,6 +8,9 @@ from .. import service
 async def generate_collection_vote(session: AsyncSession, log: Log):
     notification_type = constants.NOTIFICATION_COLLECTION_VOTE
 
+    if log.data["content_type"] != constants.CONTENT_COLLECTION:
+        return
+
     # If there for some reason no collection - we should fail gracefully
     if not (collection := await service.get_collection(session, log.target_id)):
         return

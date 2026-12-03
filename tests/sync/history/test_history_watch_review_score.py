@@ -1,10 +1,10 @@
 from client_requests import request_comments_write
 from client_requests import request_watch_delete
 from client_requests import request_watch_add
-from app.sync.history import generate_history
 from sqlalchemy import select
 from app.models import Review
 from fastapi import status
+import helpers
 
 
 async def test_history_watch_review_score(
@@ -65,7 +65,7 @@ async def test_history_watch_review_score(
     assert response.status_code == status.HTTP_200_OK
 
     # Sync task should propagate the new score to the cached review value
-    await generate_history(test_session)
+    await helpers.run_pipeline(test_session)
 
     review = await test_session.scalar(select(Review))
     assert review.score == 5
@@ -75,7 +75,7 @@ async def test_history_watch_review_score(
     assert response.status_code == status.HTTP_200_OK
 
     # Sync task should reset cached review score back to zero
-    await generate_history(test_session)
+    await helpers.run_pipeline(test_session)
 
     review = await test_session.scalar(select(Review))
     assert review.score == 0

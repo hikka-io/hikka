@@ -1,10 +1,10 @@
-from app.sync.history import generate_history
 from sqlalchemy import select, desc, func
 from app.models import Log, History
 from datetime import datetime
 from typing import Iterator
 from app import constants
 from uuid import uuid4
+import helpers
 
 
 async def test_history_read(test_session, create_test_user):
@@ -111,7 +111,7 @@ async def test_history_read(test_session, create_test_user):
     assert logs_count == len(test_logs)
 
     # Generate history
-    await generate_history(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Count history
     history_count = await test_session.scalar(select(func.count(History.id)))
@@ -184,7 +184,7 @@ async def test_history_read_window(test_session, create_test_user):
 
     await test_session.commit()
 
-    await generate_history(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Entry takes changes for 3 hours after its first one like watch history
     history = await test_session.scalars(

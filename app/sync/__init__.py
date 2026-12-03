@@ -19,13 +19,11 @@ from .digests import digest_year_summary
 from .digests import digest_user_stats
 from .digests import digest_activity
 
-from .notifications import update_notifications
-
 from .ranking import update_article_stats
 from .ranking import update_ranking_all
 from .ranking import update_ranking
 
-from .history import update_history
+from .pipeline.actions import update_pipeline
 
 from .sitemap import update_sitemap
 
@@ -60,7 +58,6 @@ __all__ = [
     "aggregator_characters",
     "aggregator_companies",
     "aggregator_magazines",
-    "update_notifications",
     "update_article_stats",
     "update_article_views",
     "digest_year_summary",
@@ -74,10 +71,10 @@ __all__ = [
     "aggregator_novel",
     "aggregator_roles",
     "digest_activity",
+    "update_pipeline",
     "update_schedule",
     "update_content",
     "update_ranking",
-    "update_history",
     "update_weights",
     "update_sitemap",
     "update_export",

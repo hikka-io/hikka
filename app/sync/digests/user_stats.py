@@ -1,10 +1,8 @@
+from app.sync.pipeline import queue_update, run_updates
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.service import get_system_timestamp
-from app.sync.pipeline import queue_update
 from app.database import sessionmanager
 from sqlalchemy import select, func
 from .utils import save_digests
-from datetime import datetime
 from app import constants
 from uuid import UUID
 
@@ -48,7 +46,7 @@ async def get_user_stats_data(session: AsyncSession, user_id: UUID) -> dict:
         .group_by(Favourite.content_type)
     )
 
-    favourites_count = {row.content_type: row.count for row in favourites}
+    favourites_count = {entry.content_type: entry.count for entry in favourites}
 
     return {
         "favourites_count": favourites_count,
@@ -79,57 +77,8 @@ async def rebuild_user_stats(session: AsyncSession, user_id: UUID):
     )
 
 
-async def generate_user_stats(session, all=False):
-    system_timestamp = await get_system_timestamp(
-        session, "user_stats", datetime(2024, 1, 13)
-    )
-
-    query = (
-        select(Log.user_id, func.max(Log.created).label("latest"))
-        .filter(
-            Log.log_type.in_(
-                [
-                    constants.LOG_FAVOURITE_REMOVE,
-                    constants.LOG_COMMENT_WRITE,
-                    constants.LOG_COMMENT_HIDE,
-                    constants.LOG_EDIT_CREATE,
-                    constants.LOG_FAVOURITE,
-                ]
-            )
-        )
-        .filter(
-            Log.user_id != None,  # noqa: E711
-        )
-        .group_by(Log.user_id)
-    )
-
-    if not all:
-        query = query.filter(Log.created > system_timestamp.timestamp)
-
-    # Get new logs that were created since last update
-    logs = await session.execute(query)
-
-    max_time = None
-    result = {}
-
-    for log in logs:
-        if max_time is None:
-            max_time = log.latest
-
-        max_time = max(max_time, log.latest)
-
-        result[log.user_id] = await get_user_stats_data(session, log.user_id)
-
-    await save_digests(session, constants.DIGEST_USER_STATS, result)
-
-    if max_time is not None:
-        system_timestamp.timestamp = max_time
-
-    print(f"Updated user stats digests for {len(result)} users")
-
-    await session.commit()
-
-
 async def digest_user_stats():
     async with sessionmanager.session() as session:
-        await generate_user_stats(session)
+        await run_updates(
+            session, constants.SYNC_UPDATE_USER_STATS, rebuild_user_stats
+        )

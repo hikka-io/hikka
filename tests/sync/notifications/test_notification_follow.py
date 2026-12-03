@@ -1,4 +1,3 @@
-from app.sync.notifications import generate_notifications
 from client_requests import request_unfollow
 from client_requests import request_follow
 from app.models import Notification, Log
@@ -6,6 +5,7 @@ from sqlalchemy import select, func
 from datetime import timedelta
 from app.utils import utcnow
 from app import constants
+import helpers
 
 
 async def test_notification_follow(
@@ -22,7 +22,7 @@ async def test_notification_follow(
     await request_follow(client, get_test_token, "dummy")
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notificaitons_count = await test_session.scalar(
@@ -50,7 +50,7 @@ async def test_notification_follow(
     await request_follow(client, get_test_token, "dummy")
 
     # Generate notifications again
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # And make sure there is still only one notification
     notificaitons_count = await test_session.scalar(
@@ -88,7 +88,7 @@ async def test_notification_follow_catch_up(
 
     await test_session.commit()
 
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Spam limit is counted from log time so second follow is still skipped
     notificaitons_count = await test_session.scalar(

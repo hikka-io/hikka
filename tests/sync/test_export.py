@@ -1,11 +1,11 @@
 from client_requests import request_watch_add
 from app.sync.export import rebuild_export
-from app.sync.export import queue_export
 from app.sync.pipeline import run_updates
-from app.models import UserExport, Log
+from app.models import UserExport
 from sqlalchemy import select
 from fastapi import status
 from app import constants
+import helpers
 
 
 async def test_export(
@@ -25,10 +25,7 @@ async def test_export(
 
     assert response.status_code == status.HTTP_200_OK
 
-    for log in await test_session.scalars(select(Log)):
-        await queue_export(test_session, log)
-
-    await test_session.commit()
+    await helpers.run_pipeline(test_session)
 
     assert (
         await run_updates(

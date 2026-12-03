@@ -1,8 +1,8 @@
-from app.sync.notifications import generate_notifications
 from client_requests import request_comments_write
 from client_requests import request_notifications
 from client_requests import request_vote
 from app import constants
+import helpers
 
 
 async def test_vote_comment_notification(
@@ -29,7 +29,7 @@ async def test_vote_comment_notification(
         -1,
     )
 
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     response = await request_notifications(client, get_test_token)
 

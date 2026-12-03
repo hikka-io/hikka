@@ -1,11 +1,14 @@
 from app.models import User, UserOAuth, AuthToken, Client, SystemTimestamp
 from app.common.auth.service import normalize_email
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.sync.pipeline.actions import actions
+from app.sync.pipeline import process_logs
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.inspection import inspect
+from datetime import datetime, timedelta
 from app.utils import new_token, utcnow
 from sqlalchemy import select, delete
-from datetime import timedelta
+from app.models import SyncFailure
 from app import constants
 import aiofiles
 import json
@@ -139,3 +142,24 @@ async def reset_system_timestamp(session: AsyncSession, name: str):
     )
 
     await session.commit()
+
+
+async def run_pipeline(session: AsyncSession) -> int:
+    # Real pipeline starts after latest log while tests need all of them
+    if not await session.scalar(
+        select(SystemTimestamp).filter(SystemTimestamp.name == "pipeline")
+    ):
+        session.add(
+            SystemTimestamp(name="pipeline", timestamp=datetime(2000, 1, 1))
+        )
+
+        await session.commit()
+
+    processed = await process_logs(session, actions, lag=timedelta(0))
+
+    # Pipeline sets failed actions aside and tests would miss them
+    failures = await session.scalars(select(SyncFailure))
+    errors = [(failure.action, failure.error) for failure in failures]
+    assert errors == [], errors
+
+    return processed

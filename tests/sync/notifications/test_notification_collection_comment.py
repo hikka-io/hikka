@@ -1,9 +1,9 @@
-from app.sync.notifications import generate_notifications
 from client_requests import request_create_collection
 from client_requests import request_comments_write
 from app.models import Notification
 from sqlalchemy import select, func
 from app import constants
+import helpers
 
 
 async def test_notification_collection_comment(
@@ -56,7 +56,7 @@ async def test_notification_collection_comment(
     )
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notifications_count = await test_session.scalar(
@@ -120,7 +120,7 @@ async def test_notification_collection_comment_same_author(
     )
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notifications_count = await test_session.scalar(

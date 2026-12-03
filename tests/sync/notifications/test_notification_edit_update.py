@@ -1,9 +1,9 @@
-from app.sync.notifications import generate_notifications
 from client_requests import request_create_edit
 from client_requests import request_update_edit
 from app.models import Notification
 from sqlalchemy import select, func
 from app import constants
+import helpers
 
 
 async def test_notification_edit_update(
@@ -40,7 +40,7 @@ async def test_notification_edit_update(
     )
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notifications_count = await test_session.scalar(
@@ -96,7 +96,7 @@ async def test_notification_edit_update_same_author(
     )
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notifications_count = await test_session.scalar(

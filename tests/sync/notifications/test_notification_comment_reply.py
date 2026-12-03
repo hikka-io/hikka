@@ -1,4 +1,3 @@
-from app.sync.notifications import generate_notifications
 from client_requests import request_comments_write
 from app.models import Notification
 from sqlalchemy import select, func
@@ -28,7 +27,7 @@ async def test_notification_comment_reply(
     )
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notificaitons_count = await test_session.scalar(
@@ -54,8 +53,8 @@ async def test_notification_comment_reply(
     assert notificaiton.data["slug"] == "17"
 
     # Processing same logs again doesn't duplicate notification
-    await helpers.reset_system_timestamp(test_session, "notifications")
-    await generate_notifications(test_session)
+    await helpers.reset_system_timestamp(test_session, "pipeline")
+    await helpers.run_pipeline(test_session)
 
     notificaitons_count = await test_session.scalar(
         select(func.count(Notification.id)).filter(
@@ -87,7 +86,7 @@ async def test_notification_comment_reply_same_author(
     )
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there are not reply notification
     notifications_count = await test_session.scalar(

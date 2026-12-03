@@ -1,11 +1,9 @@
+from .pipeline import queue_update, run_updates
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.service import get_system_timestamp
 from app.utils import to_timestamp, utcnow
 from sqlalchemy.orm import selectinload, noload
 from app.database import sessionmanager
-from .pipeline import queue_update
-from sqlalchemy import select, asc
-from datetime import datetime
+from sqlalchemy import select
 from app import constants
 from uuid import UUID
 
@@ -143,54 +141,8 @@ async def rebuild_export(session: AsyncSession, user_id: UUID):
     session.add(export)
 
 
-async def generate_export(session: AsyncSession):
-    # Get system timestamp for latest export update
-    system_timestamp = await get_system_timestamp(
-        session, "export", datetime(2025, 2, 25)
-    )
-
-    # Get new logs that were created since last update
-    logs = await session.scalars(
-        select(Log)
-        .filter(
-            Log.log_type.in_(
-                [
-                    constants.LOG_WATCH_CREATE,
-                    constants.LOG_WATCH_UPDATE,
-                    constants.LOG_WATCH_DELETE,
-                    constants.LOG_READ_CREATE,
-                    constants.LOG_READ_UPDATE,
-                    constants.LOG_READ_DELETE,
-                    # Bulk list changes from settings
-                    constants.LOG_SETTINGS_IMPORT_WATCH,
-                    constants.LOG_SETTINGS_IMPORT_READ,
-                    constants.LOG_SETTINGS_WATCH_DELETE,
-                    constants.LOG_SETTINGS_READ_DELETE,
-                ]
-            )
-        )
-        .filter(Log.created > system_timestamp.timestamp)
-        .order_by(asc(Log.created))
-    )
-
-    user_ids = []
-
-    for log in logs:
-        # We set timestamp here because after thay it won't be set due to continue
-        system_timestamp.timestamp = log.created
-
-        # Here we add user ids to list which will be porcessed further on
-        if log.user_id and log.user_id not in user_ids:
-            user_ids.append(log.user_id)
-
-    for user_id in user_ids:
-        await rebuild_export(session, user_id)
-
-    await session.commit()
-
-
 async def update_export():
-    """Generate users export from logs"""
+    """Rebuild queued user exports"""
 
     async with sessionmanager.session() as session:
-        await generate_export(session)
+        await run_updates(session, constants.SYNC_UPDATE_EXPORT, rebuild_export)

@@ -1,9 +1,8 @@
+from app.sync.pipeline import queue_update, run_updates
 from sqlalchemy import select, distinct, case, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.sync.pipeline import queue_update
 from datetime import datetime, timedelta
 from app.database import sessionmanager
-from collections import defaultdict
 from .utils import save_digests
 from app.models import Log
 from app.utils import utcnow
@@ -11,13 +10,17 @@ from app import constants
 from uuid import UUID
 
 
-def get_activity_query():
+async def queue_activity(session: AsyncSession, log: Log):
+    if log.user_id:
+        await queue_update(session, constants.SYNC_UPDATE_ACTIVITY, log.user_id)
+
+
+async def rebuild_activity(session: AsyncSession, user_id: UUID):
     min_date = utcnow().date() - timedelta(days=364)
     spam_types = [constants.LOG_FAVOURITE, constants.LOG_FOLLOW]
 
-    return (
+    result = await session.execute(
         select(
-            Log.user_id,
             func.date(Log.created).label("day"),
             (
                 func.count(
@@ -49,54 +52,28 @@ def get_activity_query():
                     constants.LOG_ARTICLE_CREATE,
                 ]
             ),
+            Log.user_id == user_id,
             Log.created >= min_date,
         )
-        .group_by(Log.user_id, func.date(Log.created))
+        .group_by(func.date(Log.created))
         .order_by(func.date(Log.created))
     )
 
+    activity = [
+        {
+            "timestamp": int(
+                datetime.combine(entry.day, datetime.min.time()).timestamp()
+            ),
+            "actions": entry.actions,
+        }
+        for entry in result
+    ]
 
-def activity_entry(row) -> dict:
-    return {
-        "timestamp": int(
-            datetime.combine(row.day, datetime.min.time()).timestamp()
-        ),
-        "actions": row.actions,
-    }
-
-
-async def queue_activity(session: AsyncSession, log: Log):
-    if log.user_id:
-        await queue_update(session, constants.SYNC_UPDATE_ACTIVITY, log.user_id)
-
-
-async def rebuild_activity(session: AsyncSession, user_id: UUID):
-    rows = await session.execute(
-        get_activity_query().filter(Log.user_id == user_id)
-    )
-
-    await save_digests(
-        session,
-        constants.DIGEST_ACTIVITY,
-        {user_id: [activity_entry(row) for row in rows]},
-    )
-
-
-async def generate_activity(session):
-    rows = await session.execute(get_activity_query())
-
-    result = defaultdict(list)
-
-    for row in rows:
-        result[row.user_id].append(activity_entry(row))
-
-    await save_digests(session, constants.DIGEST_ACTIVITY, result)
-
-    print(f"Updated activity digests for {len(result)} users")
-
-    await session.commit()
+    await save_digests(session, constants.DIGEST_ACTIVITY, {user_id: activity})
 
 
 async def digest_activity():
     async with sessionmanager.session() as session:
-        await generate_activity(session)
+        await run_updates(
+            session, constants.SYNC_UPDATE_ACTIVITY, rebuild_activity
+        )

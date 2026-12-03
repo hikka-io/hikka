@@ -1,9 +1,9 @@
-from app.sync.notifications import generate_notifications
 from client_requests import request_create_edit
 from client_requests import request_deny_edit
 from app.models import Notification
 from sqlalchemy import select, func
 from app import constants
+import helpers
 
 
 async def test_notification_edit_deny(
@@ -32,7 +32,7 @@ async def test_notification_edit_deny(
     await request_deny_edit(client, get_test_token, 18)
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notifications_count = await test_session.scalar(
@@ -78,7 +78,7 @@ async def test_notification_edit_deny_same_author(
     await request_deny_edit(client, get_test_token, 18)
 
     # Generate notifications
-    await generate_notifications(test_session)
+    await helpers.run_pipeline(test_session)
 
     # Make sure there is only one notification
     notifications_count = await test_session.scalar(

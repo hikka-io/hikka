@@ -9,6 +9,9 @@ from .. import service
 async def generate_article_vote(session: AsyncSession, log: Log):
     notification_type = constants.NOTIFICATION_ARTICLE_VOTE
 
+    if log.data["content_type"] != constants.CONTENT_ARTICLE:
+        return
+
     # If there for some reason no article - we should fail gracefully
     if not (article := await service.get_article(session, log.target_id)):
         return

@@ -1,10 +1,9 @@
-from app.sync.digests.activity import generate_activity
 from app.sync.digests.activity import rebuild_activity
 from app.sync.digests.activity import queue_activity
 from client_requests import request_user_activity
 from datetime import datetime, timedelta, time
-from sqlalchemy import select, func, delete
 from app.sync.pipeline import run_updates
+from sqlalchemy import select, func
 from app.models import Digest, Log
 from app.utils import utcnow
 from fastapi import status
@@ -70,7 +69,18 @@ async def test_activity(client, test_session, create_test_user):
     test_session.add_all([Log(**log) for log in user_logs])
     await test_session.commit()
 
-    await generate_activity(test_session)
+    for log in await test_session.scalars(select(Log)):
+        await queue_activity(test_session, log)
+
+    await test_session.commit()
+
+    # All logs belong to one user and need one rebuild
+    assert (
+        await run_updates(
+            test_session, constants.SYNC_UPDATE_ACTIVITY, rebuild_activity
+        )
+        == 1
+    )
 
     digest = await test_session.scalar(
         select(Digest).filter(
@@ -128,7 +138,8 @@ async def test_activity(client, test_session, create_test_user):
     assert activity[day_minus_10] == 0
 
     # There should be no diplicates
-    await generate_activity(test_session)
+    await rebuild_activity(test_session, user_id)
+    await test_session.commit()
 
     digest_count = await test_session.scalar(
         select(func.count(Digest.id)).filter(
@@ -136,27 +147,3 @@ async def test_activity(client, test_session, create_test_user):
         )
     )
     assert digest_count == 1
-
-    # Queued rebuild should produce the same digest
-    await test_session.execute(delete(Digest))
-
-    for log in await test_session.scalars(select(Log)):
-        await queue_activity(test_session, log)
-
-    await test_session.commit()
-
-    assert (
-        await run_updates(
-            test_session, constants.SYNC_UPDATE_ACTIVITY, rebuild_activity
-        )
-        == 1
-    )
-
-    digest = await test_session.scalar(
-        select(Digest).filter(
-            Digest.user_id == user_id,
-            Digest.name == constants.DIGEST_ACTIVITY,
-        )
-    )
-
-    assert digest.data == data
