@@ -43,8 +43,6 @@ async def change_links(session: AsyncSession, user: User, links: list) -> User:
 
     log_after = user.links
 
-    await session.commit()
-
     if log_before != log_after:
         await create_log(
             session,
@@ -52,6 +50,8 @@ async def change_links(session: AsyncSession, user: User, links: list) -> User:
             user,
             data={"before": log_before, "after": log_after},
         )
+
+    await session.commit()
 
     return user
 
@@ -65,8 +65,6 @@ async def change_description(
     user.description = description if description else None
     log_after = user.description
 
-    await session.commit()
-
     if log_before != log_after:
         await create_log(
             session,
@@ -74,6 +72,8 @@ async def change_description(
             user,
             data={"before": log_before, "after": log_after},
         )
+
+    await session.commit()
 
     return user
 
@@ -90,8 +90,6 @@ async def set_customization(
     user.styles = data["styles"]
 
     log_after = {"preferences": user.preferences, "styles": user.styles}
-    await session.commit()
-
     if log_before != log_after:
         await create_log(
             session,
@@ -99,6 +97,8 @@ async def set_customization(
             user,
             data={"before": log_before, "after": log_after},
         )
+
+    await session.commit()
 
     return user
 
@@ -112,8 +112,6 @@ async def set_username(session: AsyncSession, user: User, username: str):
     user.username = username
     log_after = user.username
 
-    await session.commit()
-
     if log_before != log_after:
         await create_log(
             session,
@@ -121,6 +119,8 @@ async def set_username(session: AsyncSession, user: User, username: str):
             user,
             data={"before": log_before, "after": log_after},
         )
+
+    await session.commit()
 
     return user
 
@@ -133,8 +133,6 @@ async def set_email(session: AsyncSession, user: User, email: str):
     user.new_email = email
     log_after = user.new_email
 
-    await session.commit()
-
     if log_before != log_after:
         await create_log(
             session,
@@ -142,6 +140,8 @@ async def set_email(session: AsyncSession, user: User, email: str):
             user,
             data={"before": log_before, "after": log_after},
         )
+
+    await session.commit()
 
     return user
 
@@ -151,9 +151,9 @@ async def set_password(session: AsyncSession, user: User, password: str):
 
     user.password_hash = hashpwd(password)
 
-    await session.commit()
-
     await create_log(session, constants.LOG_SETTINGS_PASSWORD, user)
+
+    await session.commit()
 
     return user
 
@@ -167,8 +167,6 @@ async def set_ignored_notifications(
     user.ignored_notifications = ignored_notifications
     log_after = user.ignored_notifications
 
-    await session.commit()
-
     if log_before != log_after:
         await create_log(
             session,
@@ -176,6 +174,8 @@ async def set_ignored_notifications(
             user,
             data={"before": log_before, "after": log_after},
         )
+
+    await session.commit()
 
     return user
 
@@ -191,9 +191,6 @@ async def delete_user_image(session: AsyncSession, user: User, image_type: str):
         image_id = user.cover_image_id
         user.cover_image_id = None
 
-    await session.commit()
-    await session.refresh(user)
-
     if image_id:
         await create_log(
             session,
@@ -204,6 +201,9 @@ async def delete_user_image(session: AsyncSession, user: User, image_type: str):
                 "image_id": str(image_id),
             },
         )
+
+    await session.commit()
+    await session.refresh(user)
 
     return user
 
@@ -217,7 +217,6 @@ async def delete_user_watch(session: AsyncSession, user: User):
     )
 
     await session.execute(delete(AnimeWatch).filter(AnimeWatch.user == user))
-    await session.commit()
 
     await create_log(
         session,
@@ -225,6 +224,8 @@ async def delete_user_watch(session: AsyncSession, user: User):
         user,
         data={"watch_count": watch_count},
     )
+
+    await session.commit()
 
     await generate_watch_stats(session, user)
 
@@ -247,8 +248,6 @@ async def delete_user_read(
         )
     )
 
-    await session.commit()
-
     await create_log(
         session,
         constants.LOG_SETTINGS_READ_DELETE,
@@ -258,6 +257,8 @@ async def delete_user_read(
             "read_count": read_count,
         },
     )
+
+    await session.commit()
 
     await generate_read_stats(session, user, content_type)
 
@@ -496,6 +497,8 @@ async def import_watch_list(
             data={"imported": imported, "overwrite": args.overwrite},
         )
 
+        await session.commit()
+
         await generate_watch_stats(session, user)
 
 
@@ -626,6 +629,8 @@ async def import_read_list(
                 "overwrite": args.overwrite,
             },
         )
+
+        await session.commit()
 
         if imported_manga > 0:
             await generate_read_stats(session, user, constants.CONTENT_MANGA)

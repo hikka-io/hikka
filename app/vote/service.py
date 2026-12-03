@@ -81,7 +81,6 @@ async def set_vote(
         new_score = content.vote_score
 
         session.add(content)
-        await session.commit()
 
         await create_log(
             session,
@@ -95,5 +94,7 @@ async def set_vote(
                 "new_score": new_score,
             },
         )
+
+        await session.commit()
 
     return vote

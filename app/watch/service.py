@@ -111,9 +111,9 @@ async def save_watch(
     # Update user last list update
     user.updated = now
 
-    await session.commit()
+    changed = log_before != {} and log_after != {} and log_before != log_after
 
-    if log_before != {} and log_after != {} and log_before != log_after:
+    if changed:
         await create_log(
             session,
             log_type,
@@ -125,6 +125,9 @@ async def save_watch(
             },
         )
 
+    await session.commit()
+
+    if changed:
         await generate_watch_stats(session, user, watch)
 
     return watch

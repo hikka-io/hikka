@@ -84,8 +84,6 @@ async def create_favourite(
     ):
         return None
 
-    await session.commit()
-
     await create_log(
         session,
         constants.LOG_FAVOURITE,
@@ -94,12 +92,13 @@ async def create_favourite(
         {"content_type": content_type},
     )
 
+    await session.commit()
+
     return favourite
 
 
 async def delete_favourite(session: AsyncSession, favourite: Favourite):
     await session.delete(favourite)
-    await session.commit()
 
     await create_log(
         session,
@@ -108,6 +107,8 @@ async def delete_favourite(session: AsyncSession, favourite: Favourite):
         favourite.content_id,
         {"content_type": favourite.content_type},
     )
+
+    await session.commit()
 
 
 def visible_collections_filter(request_user: User | None):

@@ -297,7 +297,7 @@ async def create_collection(
 
     session.add_all(collection_content)
 
-    await session.commit()
+    await session.flush()
 
     await create_log(
         session,
@@ -326,6 +326,8 @@ async def create_collection(
             ],
         },
     )
+
+    await session.commit()
 
     return collection
 
@@ -451,14 +453,14 @@ async def delete_collection(
         .values(private=True)
     )
 
-    await session.commit()
-
     await create_log(
         session,
         constants.LOG_COLLECTION_DELETE,
         user,
         collection.id,
     )
+
+    await session.commit()
 
     return True
 
@@ -584,6 +586,8 @@ async def add_collection_content(
         log_data,
     )
 
+    await session.commit()
+
     return collection
 
 
@@ -629,6 +633,8 @@ async def delete_collection_content(
         collection.id,
         log_data,
     )
+
+    await session.commit()
 
     return collection
 

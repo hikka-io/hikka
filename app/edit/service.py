@@ -296,7 +296,6 @@ async def update_pending_edit(
     }
 
     session.add(edit)
-    await session.commit()
 
     await create_log(
         session,
@@ -308,6 +307,8 @@ async def update_pending_edit(
             "old_edit": old_edit,
         },
     )
+
+    await session.commit()
 
     # If user marked edit as auto accept we should do that
     # unless someone else changed its status after update was saved
@@ -329,7 +330,6 @@ async def close_pending_edit(
     edit.updated = utcnow()
 
     session.add(edit)
-    await session.commit()
 
     await create_log(
         session,
@@ -337,6 +337,8 @@ async def close_pending_edit(
         edit.author,
         edit.id,
     )
+
+    await session.commit()
 
     await update_edit_stats(session, edit)
 
@@ -388,14 +390,14 @@ async def accept_pending_edit(
         content,
     )
 
-    await session.commit()
-
     await create_log(
         session,
         log_type,
         moderator,
         edit.id,
     )
+
+    await session.commit()
 
     await update_edit_stats(session, edit)
 
@@ -437,7 +439,7 @@ async def create_pending_edit(
     )
 
     session.add(edit)
-    await session.commit()
+    await session.flush()
 
     # If user marked edit as auto accept we should do that
     if args.auto:
@@ -453,6 +455,8 @@ async def create_pending_edit(
             author,
             edit.id,
         )
+
+        await session.commit()
 
     # This step is needed to load content relation for slug
     await session.refresh(edit)
@@ -472,7 +476,6 @@ async def deny_pending_edit(
     edit.updated = utcnow()
 
     session.add(edit)
-    await session.commit()
 
     await create_log(
         session,
@@ -480,6 +483,8 @@ async def deny_pending_edit(
         moderator,
         edit.id,
     )
+
+    await session.commit()
 
     await update_edit_stats(session, edit)
 

@@ -147,7 +147,7 @@ async def create_article(
 
     session.add(article)
 
-    await session.commit()
+    await session.flush()
 
     image_nodes = find_document_images(args.document)
     urls = list(set([entry["url"] for entry in image_nodes]))
@@ -174,6 +174,8 @@ async def create_article(
             "tags": args.tags,
         },
     )
+
+    await session.commit()
 
     # Simple hack to init my_score with 0
     # TODO: fixme!!!
@@ -291,8 +293,6 @@ async def update_article(
     if update_created:
         article.created = now
 
-    await session.commit()
-
     if before != {} and after != {}:
         await create_log(
             session,
@@ -304,6 +304,8 @@ async def update_article(
                 "after": after,
             },
         )
+
+    await session.commit()
 
     return article
 
@@ -335,14 +337,14 @@ async def delete_article(session: AsyncSession, article: Article, user: User):
         .values(private=True)
     )
 
-    await session.commit()
-
     await create_log(
         session,
         constants.LOG_ARTICLE_DELETE,
         user,
         article.id,
     )
+
+    await session.commit()
 
     return True
 

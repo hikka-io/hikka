@@ -227,7 +227,7 @@ async def create_comment(
         await session.rollback()
         return None
 
-    await session.commit()
+    await session.flush()
 
     # Update replies count for whole thread after new comment is written
     if parent:
@@ -248,8 +248,6 @@ async def create_comment(
             session, content_type, content.id
         )
 
-    await session.commit()
-
     log_data = {"content_type": comment.content_type}
     if comment_review is not None:
         log_data["recommended"] = comment_review.recommended
@@ -261,6 +259,8 @@ async def create_comment(
         comment.id,
         log_data,
     )
+
+    await session.commit()
 
     return comment
 
@@ -642,7 +642,7 @@ async def edit_comment(
 
             review_after = {"recommended": review.recommended}
 
-    await session.commit()
+    await session.flush()
 
     # Update review stats here if review was added, changed or removed
     if review_before is not None or review_after is not None:
@@ -653,8 +653,6 @@ async def edit_comment(
         content.review_stats = await get_review_stats(
             session, comment.content_type, comment.content_id
         )
-
-        await session.commit()
 
     log_data = {
         "content_type": comment.content_type,
@@ -674,6 +672,8 @@ async def edit_comment(
         data=log_data,
     )
 
+    await session.commit()
+
     return comment
 
 
@@ -682,7 +682,7 @@ async def hide_comment(session: AsyncSession, comment: Comment, user: User):
     comment.hidden_by = user
     comment.hidden = True
 
-    await session.commit()
+    await session.flush()
 
     # Update comments count here
     content = await get_content_by_id(
@@ -712,8 +712,6 @@ async def hide_comment(session: AsyncSession, comment: Comment, user: User):
     else:
         await update_thread_replies_count(session, comment)
 
-    await session.commit()
-
     await create_log(
         session,
         constants.LOG_COMMENT_HIDE,
@@ -721,6 +719,8 @@ async def hide_comment(session: AsyncSession, comment: Comment, user: User):
         comment.id,
         {"content_type": comment.content_type},
     )
+
+    await session.commit()
 
     return True
 

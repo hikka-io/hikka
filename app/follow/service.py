@@ -46,7 +46,6 @@ async def follow(session: AsyncSession, followed_user: User, user: User):
     )
 
     session.add(follow)
-    await session.commit()
 
     await create_log(
         session,
@@ -55,6 +54,8 @@ async def follow(session: AsyncSession, followed_user: User, user: User):
         followed_user.id,
     )
 
+    await session.commit()
+
     return True
 
 
@@ -62,7 +63,6 @@ async def unfollow(session: AsyncSession, followed_user: User, user: User):
     follow = await get_follow(session, followed_user, user)
 
     await session.delete(follow)
-    await session.commit()
 
     await create_log(
         session,
@@ -70,6 +70,8 @@ async def unfollow(session: AsyncSession, followed_user: User, user: User):
         user,
         followed_user.id,
     )
+
+    await session.commit()
 
     return False
 

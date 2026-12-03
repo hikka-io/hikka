@@ -96,13 +96,15 @@ async def fix_usernames(apply=False):
             user.username = after
             user.needs_search_update = True
 
-            # Same log as username change in settings, create_log commits
+            # Same log as username change in settings
             await create_log(
                 session,
                 constants.LOG_SETTINGS_USERNAME,
                 user,
                 data={"before": before, "after": after, "system_edit": True},
             )
+
+            await session.commit()
 
         print(
             f"Found {len(bad_user_ids)} bad usernames: "

@@ -130,8 +130,6 @@ async def fix_migrate_customization():
                         "styles": user.styles,
                     }
 
-                    await session.commit()
-
                     if log_before != log_after:
                         await create_log(
                             session,
@@ -139,6 +137,8 @@ async def fix_migrate_customization():
                             user,
                             data={"before": log_before, "after": log_after},
                         )
+
+                    await session.commit()
 
                     print(f"Updated user brand for {user.username}")
 

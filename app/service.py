@@ -407,8 +407,9 @@ async def create_log(
         }
     )
 
+    # NOTE: We used to do a commit here
+    # but now this is responsibility of caller
     session.add(log)
-    await session.commit()
 
     return log
 

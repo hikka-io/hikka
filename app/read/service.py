@@ -213,9 +213,9 @@ async def save_read(
     # Update user last list update
     user.updated = now
 
-    await session.commit()
+    changed = log_before != {} and log_after != {} and log_before != log_after
 
-    if log_before != {} and log_after != {} and log_before != log_after:
+    if changed:
         await create_log(
             session,
             log_type,
@@ -228,6 +228,9 @@ async def save_read(
             },
         )
 
+    await session.commit()
+
+    if changed:
         await generate_read_stats(session, user, content_type)
 
     return read
@@ -254,9 +257,9 @@ async def delete_read(
         },
     )
 
-    await generate_read_stats(session, user, read.content.data_type)
-
     await session.commit()
+
+    await generate_read_stats(session, user, read.content.data_type)
 
 
 async def get_read_following_total(

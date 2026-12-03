@@ -64,6 +64,8 @@ async def update_digest_privacy(
         {"private": args.private},
     )
 
+    await session.commit()
+
     return digest
 
 

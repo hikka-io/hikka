@@ -170,6 +170,8 @@ async def fix_preferences():
                     data={"before": log_before, "after": log_after},
                 )
 
+                await session.commit()
+
         if not restored_any:
             print("Nothing to restore.")
         elif APPLY:

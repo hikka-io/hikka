@@ -103,7 +103,7 @@ async def process_upload_file(
         image.used = False
 
     session.add_all([image])
-    await session.commit()
+    await session.flush()
 
     await create_log(
         session,
@@ -112,5 +112,7 @@ async def process_upload_file(
         image.id,
         data={"upload_type": upload_type},
     )
+
+    await session.commit()
 
     return image

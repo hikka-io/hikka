@@ -73,6 +73,7 @@ async def signup(
     )
 
     await create_log(session, constants.LOG_SIGNUP, user)
+    await session.commit()
 
     return await service.create_auth_token(session, user)
 
@@ -88,6 +89,8 @@ async def login(
     user: User = Depends(validate_login),
 ):
     await create_log(session, constants.LOG_LOGIN, user)
+    await session.commit()
+
     return await service.create_auth_token(session, user)
 
 
@@ -102,6 +105,8 @@ async def activation(
 ):
     await service.activate_user(session, user)
     await create_log(session, constants.LOG_ACTIVATION, user)
+    await session.commit()
+
     return await service.create_auth_token(session, user)
 
 
@@ -125,6 +130,7 @@ async def activation_resend(
     )
 
     await create_log(session, constants.LOG_ACTIVATION_RESEND, user)
+    await session.commit()
 
     return user
 
@@ -149,6 +155,7 @@ async def reset_password(
     )
 
     await create_log(session, constants.LOG_PASSWORD_RESET, user)
+    await session.commit()
 
     return user
 
@@ -164,6 +171,8 @@ async def password_reset(
 ):
     user = await service.change_password(session, *confirm)
     await create_log(session, constants.LOG_PASSWORD_RESET_CONFIRM, user)
+    await session.commit()
+
     return await service.create_auth_token(session, user)
 
 
@@ -198,6 +207,7 @@ async def oauth_token(
         oauth_user.user,
         data={"provider": provider},
     )
+    await session.commit()
 
     return await service.create_auth_token(session, oauth_user.user)
 
@@ -241,6 +251,8 @@ async def third_party_auth_token(
         token_request.client_id,
         {"scope": token_request.scope},
     )
+    await session.commit()
+
     return await service.create_auth_token_from_request(session, token_request)
 
 
