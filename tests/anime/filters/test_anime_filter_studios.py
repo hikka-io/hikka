@@ -35,3 +35,11 @@ async def test_anime_filter_studios(
 
     assert response.json()["code"] == "anime:unknown_studio"
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    # Repeated studio counts once instead of looking unknown
+    response = await request_anime_search(
+        client, {"studios": ["cloverworks-3c7a54", "cloverworks-3c7a54"]}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert len(response.json()["list"]) == 1

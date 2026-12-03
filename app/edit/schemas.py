@@ -3,9 +3,9 @@ from app.common.schemas.novel import NovelResponse, NovelMediaEnum
 from app.common.schemas.character import CharacterResponse
 from app.common.schemas.person import PersonResponse
 from app.common.schemas.user import UserResponse
+from app.common.fields import FilterSlugs, Year
 from pydantic import Field, field_validator
 from app.schemas import datetime_pd
-from app.common.fields import Year
 from app.utils import check_sort
 from app import constants
 from enum import Enum
@@ -168,8 +168,8 @@ class AnimeTodoArgs(QuerySearchArgs, PaginationArgs):
     years: list[Year | None] = Field(
         default=[None, None], min_length=2, max_length=2
     )
-    genres: list[str] = []
-    studios: list[str] = []
+    genres: FilterSlugs = []
+    studios: FilterSlugs = []
 
     @field_validator("fields")
     def validate_fields(cls, fields):
@@ -231,8 +231,8 @@ class MangaTodoArgs(QuerySearchArgs, PaginationArgs):
     years: list[Year | None] = Field(
         default=[None, None], min_length=2, max_length=2
     )
-    genres: list[str] = []
-    magazines: list[str] = []
+    genres: FilterSlugs = []
+    magazines: FilterSlugs = []
 
     @field_validator("fields")
     def validate_fields(cls, fields):
@@ -294,8 +294,8 @@ class NovelTodoArgs(QuerySearchArgs, PaginationArgs):
     years: list[Year | None] = Field(
         default=[None, None], min_length=2, max_length=2
     )
-    genres: list[str] = []
-    magazines: list[str] = []
+    genres: FilterSlugs = []
+    magazines: FilterSlugs = []
 
     @field_validator("fields")
     def validate_fields(cls, fields):

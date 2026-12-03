@@ -4,6 +4,7 @@ from app.common.schemas.genre import GenreResponse
 from app.schemas import CustomModel, datetime_pd
 from app.schemas import PaginationResponse
 from app.schemas import YearsSeasonsMixin
+from app.common.fields import FilterSlugs
 from app.utils import check_score_range
 from pydantic import field_validator
 from pydantic import Field
@@ -84,9 +85,9 @@ class AnimeSearchArgsBase(CustomModel, YearsSeasonsMixin):
     source: list[SourceEnum] = []
     season: list[SeasonEnum] = []
 
-    producers: list[str] = []
-    studios: list[str] = []
-    genres: list[str] = []
+    producers: FilterSlugs = []
+    studios: FilterSlugs = []
+    genres: FilterSlugs = []
 
     @field_validator("score", "native_score")
     def validate_score(cls, scores):

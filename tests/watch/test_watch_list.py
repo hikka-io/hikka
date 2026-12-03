@@ -72,6 +72,14 @@ async def test_watch_list(
         response.json()["list"][0]["anime"]["slug"] == "bocchi-the-rock-9e172d"
     )
 
+    # Filter lists are limited here too
+    response = await request_watch_list(
+        client, "testuser", {"genres": ["action"] * 101}
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"
+
     # And now delete Bocchi from user's watch list
     await request_watch_delete(client, "bocchi-the-rock-9e172d", get_test_token)
 

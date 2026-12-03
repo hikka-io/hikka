@@ -1,12 +1,13 @@
 from app.schemas import ContentStatusEnum
+from app.common.fields import FilterSlugs
 from pydantic import Field
 
 
 class ReadSearchBaseMixin:
     status: list[ContentStatusEnum] = []
     only_translated: bool = False
-    magazines: list[str] = []
-    genres: list[str] = []
+    magazines: FilterSlugs = []
+    genres: FilterSlugs = []
 
     score: list[int | None] = Field(
         default=[None, None],

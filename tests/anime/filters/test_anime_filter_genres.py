@@ -15,6 +15,13 @@ async def test_anime_filter_inclusive_genres(
     assert response.status_code == status.HTTP_200_OK
     assert len(response.json()["list"]) == 7
 
+    # Repeated genres give the same result as listing them once
+    response = await request_anime_search(
+        client, {"genres": ["action", "action", "drama", "military", "drama"]}
+    )
+    assert response.status_code == status.HTTP_200_OK
+    assert len(response.json()["list"]) == 7
+
 
 async def test_anime_filter_no_match_with_multiple_genres(
     client,
@@ -84,3 +91,8 @@ async def test_anime_filter_invalid_genre(
     response = await request_anime_search(client, {"genres": ["-bad-genre"]})
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "anime:unknown_genre"
+
+    # Filter lists are limited to 100 entries
+    response = await request_anime_search(client, {"genres": ["action"] * 101})
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"
