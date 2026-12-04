@@ -58,10 +58,12 @@ async def send_email(session: AsyncSession, email: EmailMessage):
     ):
         user_email = email.user.new_email
 
+    authorization = aiohttp.encode_basic_auth("api", settings.mailgun.token)
+
     async with aiohttp.ClientSession() as aiohttp_session:
         async with aiohttp_session.post(
             settings.mailgun.endpoint,
-            auth=aiohttp.BasicAuth("api", settings.mailgun.token),
+            headers={"Authorization": authorization},
             data={
                 "from": settings.mailgun.email_from,
                 "to": [user_email],
