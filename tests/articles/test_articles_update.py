@@ -174,6 +174,37 @@ async def test_articles_update(
     assert log.data["before"]["draft"] != log.data["after"]["draft"]
     assert log.data["before"]["document"] != log.data["after"]["document"]
 
+    # Text in nested nodes counts towards 65536 characters limit
+    article_args = {
+        "document": [
+            {
+                "type": "p",
+                "children": [{"text": "a" * 40000}, {"text": "b" * 25537}],
+            }
+        ],
+        "title": "Amazing title",
+        "tags": ["wow", "tag"],
+        "category": "news",
+        "content": None,
+        "draft": False,
+        "trusted": False,
+    }
+
+    response = await request_update_article(
+        client, article_slug, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"
+
+    article_args["document"][0]["children"][1]["text"] = "b" * 25536
+
+    response = await request_update_article(
+        client, article_slug, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
 
 async def test_articles_update_admin(
     client: TestClient,

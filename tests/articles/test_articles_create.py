@@ -117,3 +117,34 @@ async def test_articles_create(
 
     assert image.attachment_content_type == constants.CONTENT_ARTICLE
     assert image.attachment_content_id == article.id
+
+    # Text in nested nodes counts towards 65536 characters limit
+    article_args = {
+        "document": [
+            {
+                "type": "p",
+                "children": [{"text": "a" * 40000}, {"text": "b" * 25537}],
+            }
+        ],
+        "title": "Long article",
+        "tags": [],
+        "category": "news",
+        "content": None,
+        "draft": True,
+        "trusted": False,
+    }
+
+    response = await request_create_article(
+        client, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"
+
+    article_args["document"][0]["children"][1]["text"] = "b" * 25536
+
+    response = await request_create_article(
+        client, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_200_OK

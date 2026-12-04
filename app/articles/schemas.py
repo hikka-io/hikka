@@ -47,13 +47,13 @@ class ArticleArgs(CustomModel):
     @field_validator("document")
     def validate_document_length(cls, document: list[dict]):
         try:
-            Document(nodes=document)
+            parsed = Document(nodes=document)
         except ValidationError as e:
             raise ValueError(f"Invalid document structure: {e}") from e
 
         max_length = 65536
 
-        if calculate_document_length(document) > max_length:
+        if calculate_document_length(parsed.nodes) > max_length:
             raise ValueError(
                 f"Total document length exceeds {max_length} characters"
             )
