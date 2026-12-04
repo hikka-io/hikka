@@ -219,6 +219,23 @@ async def test_edit_create_bad_edit(
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "edit:bad_edit"
 
+    # Proposed values are capped in length
+    for after in [
+        {"synonyms": ["Bocchi"] * 101},
+        {"synonyms": ["a" * 256]},
+        {"synopsis_en": "a" * 65537},
+    ]:
+        response = await request_create_edit(
+            client,
+            get_test_token,
+            "anime",
+            "bocchi-the-rock-9e172d",
+            {"description": "Brief description", "after": after},
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "edit:bad_edit"
+
 
 async def test_edit_create_empty_edit(
     client,

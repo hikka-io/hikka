@@ -87,12 +87,24 @@ class UIFeedWidget(CustomModel):
 
 
 class UIFeedSettings(CustomModel):
-    collection_content_types: list[CollectionContentTypes] | None = None
-    comment_content_types: list[CommentContentTypes] | None = None
-    article_content_types: list[ArticleContentTypes] | None = None
-    review_content_types: list[ReviewContentTypes] | None = None
-    article_categories: list[ArticleCategories] | None = None
-    feed_content_types: list[FeedContentTypes] | None = None
+    collection_content_types: list[CollectionContentTypes] | None = Field(
+        default=None, max_length=10
+    )
+    comment_content_types: list[CommentContentTypes] | None = Field(
+        default=None, max_length=10
+    )
+    article_content_types: list[ArticleContentTypes] | None = Field(
+        default=None, max_length=10
+    )
+    review_content_types: list[ReviewContentTypes] | None = Field(
+        default=None, max_length=10
+    )
+    article_categories: list[ArticleCategories] | None = Field(
+        default=None, max_length=10
+    )
+    feed_content_types: list[FeedContentTypes] | None = Field(
+        default=None, max_length=10
+    )
     only_followed: bool = False
 
     widgets: list[UIFeedWidget] = [
@@ -131,7 +143,7 @@ class UIFeedSettings(CustomModel):
 
 class UIPreferences(CustomModel):
     # TODO: remove me later
-    effects: list[UIEffect] | None = None
+    effects: list[UIEffect] | None = Field(default=None, max_length=10)
 
     feed: UIFeedSettings = Field(default_factory=lambda: UIFeedSettings())
     secondary_title_language: TitleLanguage | None = None

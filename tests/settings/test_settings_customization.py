@@ -79,6 +79,19 @@ async def test_settings_customization(
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["code"] == "system:validation_error"
 
+    # Lists of fixed choices are capped in length
+    response = await request_settings_customization(
+        client,
+        get_test_token,
+        {
+            **base,
+            "preferences": {**base["preferences"], "effects": ["sakura"] * 11},
+        },
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"
+
 
 async def test_settings_customization_home_widgets(
     client, create_test_user, get_test_token, test_session

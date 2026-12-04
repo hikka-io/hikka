@@ -1,6 +1,7 @@
 from app.utils import is_empty_markdown, is_valid_tag, check_sort
 from app.schemas import PaginationResponse, CustomModel
 from pydantic import Field, field_validator
+from typing import Annotated
 
 from app.common.schemas.collection import (
     CollectionContentTypeEnum,
@@ -11,15 +12,15 @@ from app.common.schemas.collection import (
 
 # Args
 class CollectionContentArgs(CustomModel):
-    comment: str | None = Field(default=None, min_length=3)
-    label: str | None = Field(default=None, min_length=1)
+    comment: str | None = Field(default=None, min_length=3, max_length=2048)
+    label: str | None = Field(default=None, min_length=1, max_length=2048)
     order: int = Field(ge=1, le=500)
     slug: str
 
 
 class CollectionContentAddArgs(CustomModel):
-    comment: str | None = Field(default=None, min_length=3)
-    label: str | None = Field(default=None, min_length=1)
+    comment: str | None = Field(default=None, min_length=3, max_length=2048)
+    label: str | None = Field(default=None, min_length=1, max_length=2048)
 
 
 class UserCollectionsArgs(CustomModel):
@@ -54,7 +55,9 @@ class CollectionArgs(CustomModel):
     visibility: CollectionVisibilityEnum
     content: list[CollectionContentArgs]
     content_type: CollectionContentTypeEnum
-    labels_order: list[str]
+    labels_order: list[Annotated[str, Field(max_length=2048)]] = Field(
+        max_length=500
+    )
     spoiler: bool
     nsfw: bool
 

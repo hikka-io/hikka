@@ -17,16 +17,17 @@ router = APIRouter(include_in_schema=False)
 async def analytics_event(request: Request, args: EventArgs):
     settings = get_settings()
 
+    data = {"domain": args.d, "name": args.n, "url": args.u}
+
+    # Form data would send missing referrer as text "None"
+    if args.r is not None:
+        data["referrer"] = args.r
+
     try:
         async with aiohttp.ClientSession() as session:
             async with session.post(
                 f"{settings.backend.plausible}/api/event",
-                data={
-                    "referrer": args.r,
-                    "domain": args.d,
-                    "name": args.n,
-                    "url": args.u,
-                },
+                data=data,
                 headers={
                     "User-Agent": request.headers.get("user-agent", "unknown"),
                     "Host": "analytics.hikka.io",

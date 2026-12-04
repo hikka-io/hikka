@@ -1,9 +1,9 @@
 from app.common.schemas.manga import MangaResponse, MangaMediaEnum
 from app.common.schemas.novel import NovelResponse, NovelMediaEnum
 from app.common.schemas.character import CharacterResponse
+from app.common.fields import FilterSlugs, Synonyms, Year
 from app.common.schemas.person import PersonResponse
 from app.common.schemas.user import UserResponse
-from app.common.fields import FilterSlugs, Year
 from pydantic import Field, field_validator
 from app.schemas import datetime_pd
 from app.utils import check_sort
@@ -95,9 +95,9 @@ class EditArgs(CustomModel):
 
 
 class AnimeEditArgs(CustomModel):
-    synopsis_en: str | None = Field(None, examples=["..."])
-    synopsis_ua: str | None = Field(None, examples=["..."])
-    synonyms: list[str] | None = None
+    synopsis_en: str | None = Field(None, examples=["..."], max_length=65536)
+    synopsis_ua: str | None = Field(None, examples=["..."], max_length=65536)
+    synonyms: Synonyms | None = None
 
     title_ja: str | None = Field(
         None,
@@ -119,25 +119,25 @@ class AnimeEditArgs(CustomModel):
 
 
 class MangaEditArgs(CustomModel):
-    synopsis_en: str | None = Field(None, examples=["..."])
-    synopsis_ua: str | None = Field(None, examples=["..."])
-    synonyms: list[str] | None = None
-    title_original: str | None = None
-    title_en: str | None = None
-    title_ua: str | None = None
+    synopsis_en: str | None = Field(None, examples=["..."], max_length=65536)
+    synopsis_ua: str | None = Field(None, examples=["..."], max_length=65536)
+    synonyms: Synonyms | None = None
+    title_original: str | None = Field(None, max_length=255)
+    title_en: str | None = Field(None, max_length=255)
+    title_ua: str | None = Field(None, max_length=255)
 
 
 class NovelEditArgs(CustomModel):
-    synopsis_en: str | None = Field(None, examples=["..."])
-    synopsis_ua: str | None = Field(None, examples=["..."])
-    synonyms: list[str] | None = None
-    title_original: str | None = None
-    title_en: str | None = None
-    title_ua: str | None = None
+    synopsis_en: str | None = Field(None, examples=["..."], max_length=65536)
+    synopsis_ua: str | None = Field(None, examples=["..."], max_length=65536)
+    synonyms: Synonyms | None = None
+    title_original: str | None = Field(None, max_length=255)
+    title_en: str | None = Field(None, max_length=255)
+    title_ua: str | None = Field(None, max_length=255)
 
 
 class PersonEditArgs(CustomModel):
-    description_ua: str | None = Field(None, examples=["..."])
+    description_ua: str | None = Field(None, examples=["..."], max_length=65536)
     name_native: str | None = Field(
         None, examples=["丸山 博雄"], max_length=255
     )
@@ -145,15 +145,15 @@ class PersonEditArgs(CustomModel):
     name_en: str | None = Field(
         None, examples=["Hiroo Maruyama"], max_length=255
     )
-    synonyms: list[str] | None = None
+    synonyms: Synonyms | None = None
 
 
 class CharacterEditArgs(CustomModel):
     name_ja: str | None = Field(None, examples=["ガッツ"], max_length=255)
     name_ua: str | None = Field(None, examples=["Ґатс"], max_length=255)
     name_en: str | None = Field(None, examples=["Guts"], max_length=255)
-    description_ua: str | None = Field(None, examples=["..."])
-    synonyms: list[str] | None = None
+    description_ua: str | None = Field(None, examples=["..."], max_length=65536)
+    synonyms: Synonyms | None = None
 
 
 class AnimeTodoArgs(QuerySearchArgs, PaginationArgs):
