@@ -340,6 +340,7 @@ async def list_user_thirdparty_auth_tokens(
             AuthToken.client_id.is_not(None),
             AuthToken.expiration >= now,
         )
+        .order_by(AuthToken.created.desc(), AuthToken.id.desc())
         .offset(offset)
         .limit(limit)
     )

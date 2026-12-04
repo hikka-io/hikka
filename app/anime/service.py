@@ -1,4 +1,4 @@
-from sqlalchemy import select, desc, asc, exists, ScalarResult, Select
+from sqlalchemy import select, desc, exists, ScalarResult, Select
 from app.common.service.sort import build_anime_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import with_loader_criteria
@@ -66,7 +66,11 @@ async def anime_staff(
         .filter(AnimeStaff.anime == anime)
         .options(joinedload(AnimeStaff.person))
         .options(joinedload(AnimeStaff.roles))
-        .order_by(desc(AnimeStaff.weight), asc(Person.name_en))
+        .order_by(
+            AnimeStaff.weight.desc(),
+            Person.name_en.asc(),
+            AnimeStaff.id.asc(),
+        )
         .limit(limit)
         .offset(offset)
     )
@@ -127,7 +131,7 @@ async def franchise(
             Anime.franchise_id == anime.franchise_id,
             Anime.deleted == False,  # noqa: E712
         )
-        .order_by(desc(Anime.start_date))
+        .order_by(Anime.start_date.desc(), Anime.id.desc())
         .options(*load_options)
         .limit(limit)
         .offset(offset)
