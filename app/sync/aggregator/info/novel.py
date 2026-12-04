@@ -1,6 +1,7 @@
 from app.database import sessionmanager
 from sqlalchemy.orm import joinedload
 from sqlalchemy import select, desc
+from app.utils import gather_all
 from app.models import Novel
 from app import aggregator
 from .. import requests
@@ -41,4 +42,4 @@ async def aggregator_novel_info():
         update_novel_info(semaphore, content_id) for content_id in novel_list
     ]
 
-    await asyncio.gather(*tasks)
+    await gather_all(tasks)

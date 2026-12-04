@@ -170,6 +170,17 @@ def chunkify(lst, size):
     return [lst[i : i + size] for i in range(0, len(lst), size)]
 
 
+# Unlike plain gather every task finishes before first error is raised
+async def gather_all(tasks):
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+
+    return results
+
+
 # Generate URL safe slug
 def slugify(
     text,

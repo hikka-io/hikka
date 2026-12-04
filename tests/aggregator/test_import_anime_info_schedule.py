@@ -1,5 +1,7 @@
+from app.utils import get_season, to_timestamp, utcnow
 from sqlalchemy import select, func
 from app.models import Anime, Edit
+from datetime import datetime
 from app import aggregator
 from app import constants
 import helpers
@@ -131,3 +133,45 @@ async def test_import_status_announced(
     await aggregator.update_anime_info(test_session, anime, data)
 
     assert anime.status == constants.RELEASE_STATUS_ONGOING
+
+
+async def test_import_status_finished_locked(
+    test_session, aggregator_anime, aggregator_anime_info
+):
+    anime, data = await get_ongoing_anime(test_session)
+    data["status"] = constants.RELEASE_STATUS_FINISHED
+
+    # Moderator locks win over finished status from MAL
+    anime.ignored_fields = ["status", "episodes_released"]
+
+    await aggregator.update_anime_info(test_session, anime, data)
+
+    assert anime.status == constants.RELEASE_STATUS_ONGOING
+    assert anime.episodes_released == 5
+
+    # Locked episodes stay while status still becomes finished
+    anime.ignored_fields = ["episodes_released"]
+
+    await aggregator.update_anime_info(test_session, anime, data)
+
+    assert anime.status == constants.RELEASE_STATUS_FINISHED
+    assert anime.episodes_released == 5
+
+
+async def test_import_airing_seasons_ongoing(
+    test_session, aggregator_anime, aggregator_anime_info
+):
+    anime, data = await get_ongoing_anime(test_session)
+
+    # Ongoing title started a year ago and has no end date yet
+    now = utcnow()
+    start_date = datetime(now.year - 1, now.month, 1)
+
+    data["start_date"] = to_timestamp(start_date)
+    data["end_date"] = None
+
+    await aggregator.update_anime_info(test_session, anime, data)
+
+    assert f"{get_season(start_date)}_{start_date.year}" in anime.airing_seasons
+    assert f"{get_season(now)}_{now.year}" in anime.airing_seasons
+    assert len(anime.airing_seasons) >= 4

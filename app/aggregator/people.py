@@ -46,8 +46,11 @@ async def save_people(session, data):
 
             person.favorites = person_data["favorites"]
             person.needs_search_update = True
-            person.image_relation = image
             person.updated = updated
+
+            # Missing image upstream keeps the one we have
+            if image:
+                person.image_relation = image
 
             add_people.append(person)
 
@@ -68,6 +71,8 @@ async def save_people(session, data):
             )
 
             add_people.append(person)
+
+            people_cache[person_data["content_id"]] = person
 
             # print(f"Added person: {person.name_en} ({person.favorites})")
 

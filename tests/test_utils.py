@@ -3,6 +3,26 @@ from datetime import datetime
 from app import constants
 from app import utils
 import secrets
+import asyncio
+import pytest
+
+
+async def test_gather_all():
+    finished = []
+
+    async def task(value):
+        await asyncio.sleep(value / 100)
+
+        if value == 1:
+            raise ValueError("Broken task")
+
+        finished.append(value)
+
+    with pytest.raises(ValueError):
+        await utils.gather_all([task(value) for value in [1, 2, 3]])
+
+    # Failed task doesn't leave the others running
+    assert finished == [2, 3]
 
 
 async def test_empty_markdown():

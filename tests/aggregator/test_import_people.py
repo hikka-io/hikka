@@ -38,3 +38,11 @@ async def test_import_people(test_session, aggregator_people):
     )
 
     assert flagged.all() == ["shinichi-omata-9f95e6"]
+
+    # Same new person twice in one chunk is saved once
+    new_person = {**data["list"][0], "content_id": "new-person"}
+
+    await aggregator.save_people(test_session, [new_person, new_person])
+
+    people_count = await test_session.scalar(select(func.count(Person.id)))
+    assert people_count == 866

@@ -1,4 +1,4 @@
-from app.utils import get_settings
+from app.utils import get_settings, gather_all
 import aiohttp
 import asyncio
 
@@ -26,7 +26,7 @@ async def get_all_pages(request):
 
     # Page 1 is already fetched for the page count
     tasks = [make_request(page) for page in range(2, pages + 1)]
-    result = await asyncio.gather(*tasks)
+    result = await gather_all(tasks)
 
     return data["list"] + [item for sublist in result for item in sublist]
 

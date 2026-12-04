@@ -119,6 +119,8 @@ async def save_anime_list(session, data):
 
             add_anime.append(anime)
 
+            anime_cache[anime_data["content_id"]] = anime
+
             # print(f"Added anime: {anime.title_ja}")
 
     session.add_all(add_anime)

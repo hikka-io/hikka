@@ -62,6 +62,8 @@ async def save_companies(session, data):
 
             add_companies.append(company)
 
+            companies_cache[company_data["content_id"]] = company
+
             # print(f"Added company: {company.name} ({company.favorites})")
 
     session.add_all(add_companies)

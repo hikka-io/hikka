@@ -48,8 +48,11 @@ async def save_characters(session, data):
 
             character.favorites = character_data["favorites"]
             character.needs_search_update = True
-            character.image_relation = image
             character.updated = updated
+
+            # Missing image upstream keeps the one we have
+            if image:
+                character.image_relation = image
 
             add_characters.append(character)
 
@@ -72,6 +75,8 @@ async def save_characters(session, data):
             )
 
             add_characters.append(character)
+
+            characters_cache[character_data["content_id"]] = character
 
             # print(
             #     f"Added character: {character.name_en} ({character.favorites})"

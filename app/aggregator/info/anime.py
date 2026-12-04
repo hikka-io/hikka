@@ -543,7 +543,8 @@ async def update_anime_info(session, anime, data):
     # Special case (awful hack) for situations when
     # schedule logic don't update episodes_released field properly
     if (
-        anime.status == constants.RELEASE_STATUS_FINISHED
+        "episodes_released" not in anime.ignored_fields
+        and anime.status == constants.RELEASE_STATUS_FINISHED
         and anime.episodes_total is not None
         and (
             anime.episodes_released is None
@@ -554,12 +555,16 @@ async def update_anime_info(session, anime, data):
 
     # Yet another special case (abhorent hack) for handling schedule bugs
     if (
-        anime.status != constants.RELEASE_STATUS_FINISHED
+        "status" not in anime.ignored_fields
+        and anime.status != constants.RELEASE_STATUS_FINISHED
         and data["status"] == constants.RELEASE_STATUS_FINISHED
     ):
         anime.status = constants.RELEASE_STATUS_FINISHED
 
-        if anime.episodes_total is not None:
+        if (
+            "episodes_released" not in anime.ignored_fields
+            and anime.episodes_total is not None
+        ):
             anime.episodes_released = anime.episodes_total
 
     # At this point I just hate schedule subsystem with my whole heart
@@ -591,6 +596,10 @@ async def update_anime_info(session, anime, data):
             airing_seasons = utils.get_airing_seasons(
                 anime.start_date, anime.end_date
             )
+
+        # Ongoing title has aired in every season since it started
+        elif anime.status == constants.RELEASE_STATUS_ONGOING:
+            airing_seasons = utils.get_airing_seasons(anime.start_date, None)
 
     else:
         year = None

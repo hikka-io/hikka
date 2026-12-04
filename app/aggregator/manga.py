@@ -118,6 +118,8 @@ async def save_manga_list(session, data):
 
             add_manga.append(manga)
 
+            manga_cache[manga_data["content_id"]] = manga
+
             # print(f"Added manga: {manga.title_original}")
 
     session.add_all(add_manga)

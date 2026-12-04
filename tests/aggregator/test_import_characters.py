@@ -42,3 +42,18 @@ async def test_import_characters(test_session, aggregator_characters):
     )
 
     assert flagged.all() == ["edward-elric-3a3963"]
+
+    # Missing image upstream keeps the one we have
+    image_id = character.image_id
+    assert image_id is not None
+
+    for entry in data["list"]:
+        if entry["content_id"] == character.content_id:
+            entry["favorites"] += 1
+            entry["image"] = None
+
+    await aggregator.save_characters(test_session, data["list"])
+    await test_session.refresh(character)
+
+    assert character.favorites == 85961
+    assert character.image_id == image_id

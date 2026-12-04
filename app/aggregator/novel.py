@@ -118,6 +118,8 @@ async def save_novel_list(session, data):
 
             add_novel.append(novel)
 
+            novel_cache[novel_data["content_id"]] = novel
+
             # print(f"Added novel: {novel.title_original}")
 
     session.add_all(add_novel)
