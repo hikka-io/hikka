@@ -20,7 +20,7 @@ class DeletedMixin:
 
 
 class SynonymsMixin:
-    synonyms: Mapped[list] = mapped_column(JSONB, default=[])
+    synonyms: Mapped[list] = mapped_column(JSONB, default=list)
 
 
 class NeedsSearchUpdateMixin:
@@ -76,12 +76,12 @@ class CommentContentMixin:
 
 # Review counts by recommendation, see ReviewRecommended literal
 class ReviewStatsMixin:
-    review_stats: Mapped[dict] = mapped_column(JSONB, default={})
+    review_stats: Mapped[dict] = mapped_column(JSONB, default=dict)
 
 
 # https://amercader.net/blog/beware-of-json-fields-in-sqlalchemy/
 # no longer using a JSON here but the mutability bit still applies
 class IgnoredFieldsMixin:
     ignored_fields: Mapped[MutableList] = mapped_column(
-        MutableList.as_mutable(JSONB), default=[]
+        MutableList.as_mutable(JSONB), default=list
     )

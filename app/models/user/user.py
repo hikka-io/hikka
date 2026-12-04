@@ -45,7 +45,7 @@ class User(Base, NeedsSearchUpdateMixin):
     last_username_change: Mapped[datetime] = mapped_column(nullable=True)
     last_email_change: Mapped[datetime] = mapped_column(nullable=True)
 
-    ignored_notifications: Mapped[list] = mapped_column(JSONB, default=[])
+    ignored_notifications: Mapped[list] = mapped_column(JSONB, default=list)
     updated: Mapped[datetime] = mapped_column(nullable=True)
     last_active: Mapped[datetime]
     created: Mapped[datetime]
@@ -166,7 +166,7 @@ class User(Base, NeedsSearchUpdateMixin):
         },
     )
 
-    links: Mapped[list] = mapped_column(JSONB, default=[])
+    links: Mapped[list] = mapped_column(JSONB, default=list)
 
     __table_args__ = (
         Index("ix_lower_username", func.lower(username), unique=True),

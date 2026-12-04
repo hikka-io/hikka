@@ -14,7 +14,7 @@ class Notification(Base, CreatedMixin, UpdatedMixin):
 
     notification_type: Mapped[str] = mapped_column(String(64), index=True)
     log_id: Mapped[UUID] = mapped_column(nullable=True, index=True)
-    data: Mapped[dict] = mapped_column(JSONB, default={})
+    data: Mapped[dict] = mapped_column(JSONB, default=dict)
     seen: Mapped[bool] = mapped_column(default=False)
 
     user_id = mapped_column(ForeignKey("service_users.id"), index=True)

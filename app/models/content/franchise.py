@@ -13,7 +13,7 @@ from ..mixins import (
 class Franchise(Base, ContentMixin, UpdatedMixin):
     __tablename__ = "service_content_franchises"
 
-    relations: Mapped[list] = mapped_column(JSONB, default=[])
+    relations: Mapped[list] = mapped_column(JSONB, default=list)
     scored_by: Mapped[int] = mapped_column(default=0)
     score: Mapped[float] = mapped_column(default=0)
 

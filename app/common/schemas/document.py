@@ -36,7 +36,7 @@ class DocumentText(DocumentNode):
 
 
 class DocumentLink(DocumentNode):
-    target: DocumentLinkTargetEnum = Field(default=None)
+    target: DocumentLinkTargetEnum | None = None
     children: list["DocumentElement"]
     url: DocumentLinkUrl
     type: Literal["a"]

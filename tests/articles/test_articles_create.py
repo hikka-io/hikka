@@ -161,3 +161,24 @@ async def test_articles_create(
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "system:validation_error"
+
+    # Link target may be sent as null
+    article_args["document"] = [
+        {
+            "type": "p",
+            "children": [
+                {
+                    "type": "a",
+                    "url": "https://hikka.io",
+                    "target": None,
+                    "children": [{"text": "Hikka"}],
+                }
+            ],
+        }
+    ]
+
+    response = await request_create_article(
+        client, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_200_OK

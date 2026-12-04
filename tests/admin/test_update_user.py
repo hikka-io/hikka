@@ -15,6 +15,13 @@ async def test_nothing_to_update(client, test_user, token_admin):
     assert response.status_code == 400
     assert response.json()["code"] == "admin:nothing_to_update"
 
+    # Empty description changes nothing either
+    response = await request_admin_update_user(
+        client, token_admin, test_user.username, description=""
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "admin:nothing_to_update"
+
 
 async def test_forbid_action(client, test_user, test_token, token_admin):
     forbid_actions = [constants.PERMISSION_CLIENT_CREATE]

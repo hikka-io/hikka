@@ -60,7 +60,7 @@ class Anime(
 
     # Service fields
     aggregator_updated: Mapped[datetime] = mapped_column(nullable=True)
-    airing_seasons: Mapped[list] = mapped_column(JSONB, default=[])
+    airing_seasons: Mapped[list] = mapped_column(JSONB, default=list)
     mal_id: Mapped[int] = mapped_column(index=True, nullable=True)
     translated_ua: Mapped[bool] = mapped_column(default=False)
     needs_update: Mapped[bool] = mapped_column(default=False)
@@ -84,11 +84,11 @@ class Anime(
         String(16), index=True, nullable=True
     )
 
-    schedule: Mapped[list] = mapped_column(JSONB, default=[])
-    external: Mapped[list] = mapped_column(JSONB, default=[])
-    videos: Mapped[list] = mapped_column(JSONB, default=[])
-    stats: Mapped[list] = mapped_column(JSONB, default=[])
-    ost: Mapped[list] = mapped_column(JSONB, default=[])
+    schedule: Mapped[list] = mapped_column(JSONB, default=list)
+    external: Mapped[list] = mapped_column(JSONB, default=list)
+    videos: Mapped[list] = mapped_column(JSONB, default=list)
+    stats: Mapped[dict] = mapped_column(JSONB, default=dict)
+    ost: Mapped[list] = mapped_column(JSONB, default=list)
 
     voices: Mapped[list["AnimeVoice"]] = relationship(
         back_populates="anime", viewonly=True

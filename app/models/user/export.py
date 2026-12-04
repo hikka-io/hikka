@@ -10,9 +10,9 @@ from ..base import Base
 class UserExport(Base, CreatedMixin, UpdatedMixin):
     __tablename__ = "service_user_exports"
 
-    anime: Mapped[list] = mapped_column(JSONB, default=[])
-    manga: Mapped[list] = mapped_column(JSONB, default=[])
-    novel: Mapped[list] = mapped_column(JSONB, default=[])
+    anime: Mapped[list] = mapped_column(JSONB, default=list)
+    manga: Mapped[list] = mapped_column(JSONB, default=list)
+    novel: Mapped[list] = mapped_column(JSONB, default=list)
 
     user_id = mapped_column(ForeignKey("service_users.id"))
 

@@ -30,7 +30,7 @@ class Edit(
 
     __table_args__ = (Index("ix_edits_content", "content_type", "content_id"),)
 
-    content_preview: Mapped[dict] = mapped_column(JSONB, default={})
+    content_preview: Mapped[dict] = mapped_column(JSONB, default=dict)
 
     system_edit: Mapped[bool] = mapped_column(default=False)
     description: Mapped[str] = mapped_column(nullable=True)

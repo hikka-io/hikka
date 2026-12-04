@@ -1,4 +1,8 @@
+from app.models import Notification
 from app.admin import service
+from sqlalchemy import select
+from app import constants
+import helpers
 
 
 async def test_hikka_update_notification(
@@ -51,3 +55,43 @@ async def test_hikka_update_notification(
 
     # There should be no notifications
     assert notifications_count == 0
+
+
+async def test_hikka_update_notification_recipients(
+    test_session, create_test_user, create_dummy_user
+):
+    # Dummy turned system notifications off
+    create_dummy_user.ignored_notifications = [
+        constants.NOTIFICATION_HIKKA_UPDATE
+    ]
+
+    banned_user = await helpers.create_user(
+        test_session, username="banned", email="banned@mail.com"
+    )
+
+    await helpers.create_user(
+        test_session,
+        username="deleted",
+        email="deleted@mail.com",
+        role=constants.ROLE_DELETED,
+    )
+
+    banned_user.banned = True
+    await test_session.commit()
+
+    await service.create_hikka_update_notification(
+        test_session,
+        "hikka_update_2",
+        "Update description",
+        "Update title",
+        "https://example.com",
+    )
+
+    # Only user who hasn't opted out, isn't banned and isn't deleted
+    result = await test_session.scalars(
+        select(Notification.user_id).filter(
+            Notification.data.op("->>")("update_name") == "hikka_update_2"
+        )
+    )
+
+    assert result.all() == [create_test_user.id]

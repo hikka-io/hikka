@@ -5,5 +5,5 @@ from app import constants
 
 
 async def get_images(session: AsyncSession, urls: list[str]) -> list[Image]:
-    paths = [url.replace(constants.CDN_ENDPOINT, "") for url in urls]
+    paths = [url.removeprefix(constants.CDN_ENDPOINT) for url in urls]
     return await session.scalars(select(Image).filter(Image.path.in_(paths)))

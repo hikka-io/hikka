@@ -319,8 +319,6 @@ ALL_SCOPES = [
     SCOPE_READ_VOTE,
     SCOPE_READ_FEED,
     SCOPE_UPLOAD,
-    SCOPE_CREATE_ARTICLE,
-    SCOPE_UPDATE_ARTICLE,
 ]
 
 # Not real scopes - will be replaced with simple versions on each scope check

@@ -81,8 +81,8 @@ class Manga(
         String(16), index=True, nullable=True
     )
 
-    external: Mapped[list] = mapped_column(JSONB, default=[])
-    stats: Mapped[list] = mapped_column(JSONB, default=[])
+    external: Mapped[list] = mapped_column(JSONB, default=list)
+    stats: Mapped[dict] = mapped_column(JSONB, default=dict)
 
     genres: Mapped[list["Genre"]] = relationship(
         secondary=genres_manga_association_table,

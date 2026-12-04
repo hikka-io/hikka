@@ -34,8 +34,8 @@ class Comment(
     # This field is used for comment visibility for private content
     private: Mapped[bool] = mapped_column(default=False)
 
-    history: Mapped[list] = mapped_column(JSONB, default=[])
-    preview: Mapped[dict] = mapped_column(JSONB, default={})
+    history: Mapped[list] = mapped_column(JSONB, default=list)
+    preview: Mapped[dict] = mapped_column(JSONB, default=dict)
     total_replies: Mapped[int] = mapped_column(default=0)
     hidden: Mapped[bool] = mapped_column(default=False)
     score: Mapped[int] = mapped_column(nullable=False)

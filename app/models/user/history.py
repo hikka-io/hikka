@@ -21,7 +21,7 @@ class History(Base, CreatedMixin, UpdatedMixin):
 
     history_type: Mapped[str] = mapped_column(String(64), index=True)
     target_id: Mapped[UUID] = mapped_column(nullable=True)
-    data: Mapped[dict] = mapped_column(JSONB, default={})
+    data: Mapped[dict] = mapped_column(JSONB, default=dict)
 
     user_id = mapped_column(ForeignKey("service_users.id"), index=True)
     user: Mapped["User"] = relationship(foreign_keys=[user_id])

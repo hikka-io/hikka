@@ -11,7 +11,7 @@ from ..base import Base
 class Digest(Base, CreatedMixin, UpdatedMixin):
     __tablename__ = "service_digests"
 
-    data: Mapped[dict] = mapped_column(JSONB, default={})
+    data: Mapped[dict] = mapped_column(JSONB, default=dict)
     private: Mapped[bool] = mapped_column(default=True)
     name: Mapped[str] = mapped_column(index=True)
 

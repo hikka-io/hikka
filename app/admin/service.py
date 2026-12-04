@@ -14,7 +14,13 @@ async def create_hikka_update_notification(
     title: str,
     link: str,
 ):
-    users = await session.scalars(select(User))
+    users = await session.scalars(
+        select(User).filter(
+            User.role != constants.ROLE_DELETED,
+            User.banned == False,  # noqa: E712
+        )
+    )
+
     notification_type = constants.NOTIFICATION_HIKKA_UPDATE
     now = utcnow()
 
@@ -29,6 +35,9 @@ async def create_hikka_update_notification(
 
     for user in users:
         if user.id in user_ids:
+            continue
+
+        if notification_type in user.ignored_notifications:
             continue
 
         notification = Notification(
