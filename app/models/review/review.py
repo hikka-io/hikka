@@ -44,7 +44,7 @@ class Review(
     content_id: Mapped[UUID]
 
     comment_id = mapped_column(
-        ForeignKey("service_comments.id", ondelete="CASCADE")
+        ForeignKey("service_comments.id", ondelete="CASCADE"), index=True
     )
 
     comment: Mapped["Comment"] = relationship(

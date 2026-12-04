@@ -11,8 +11,8 @@ class Follow(Base):
 
     created: Mapped[datetime]
 
+    user_id = mapped_column(ForeignKey("service_users.id"), index=True)
     followed_user_id = mapped_column(ForeignKey("service_users.id"))
-    user_id = mapped_column(ForeignKey("service_users.id"))
 
     followed_user: Mapped["User"] = relationship(
         back_populates="followers", foreign_keys=[followed_user_id]

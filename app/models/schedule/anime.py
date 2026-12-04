@@ -11,7 +11,7 @@ from ..base import Base
 class AnimeSchedule(Base, CreatedMixin, UpdatedMixin):
     __tablename__ = "service_schedule_anime"
 
-    airing_at: Mapped[datetime]
+    airing_at: Mapped[datetime] = mapped_column(index=True)
     episode: Mapped[int]
 
     anime_id = mapped_column(ForeignKey("service_content_anime.id"), index=True)
