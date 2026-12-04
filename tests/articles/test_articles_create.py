@@ -148,3 +148,13 @@ async def test_articles_create(
     )
 
     assert response.status_code == status.HTTP_200_OK
+
+    # Children must be a list
+    article_args["document"][0]["children"] = None
+
+    response = await request_create_article(
+        client, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "system:validation_error"

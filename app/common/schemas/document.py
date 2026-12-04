@@ -180,6 +180,9 @@ class Document(CustomModel):
         def validate_children(children, current_depth=1, is_root=False):
             nonlocal total_elements
 
+            if not isinstance(children, list):
+                raise ValueError("Invalid children")
+
             total_elements += len(children)
 
             if total_elements > max_elements:

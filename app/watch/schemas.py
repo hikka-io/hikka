@@ -3,6 +3,7 @@ from app.common.schemas.watch import WatchResponseBase
 from app.common.schemas.watch import WatchStatusEnum
 from app.common.schemas.anime import AnimeResponse
 from app.common.schemas.user import UserResponse
+from app.common.fields import ListDate
 from pydantic import field_validator
 from pydantic import model_validator
 from app.utils import check_sort
@@ -10,7 +11,6 @@ from pydantic import Field
 
 from app.schemas import (
     PaginationResponse,
-    UnixTimestamp,
     CustomModel,
 )
 
@@ -21,8 +21,8 @@ class WatchArgs(CustomModel):
     episodes: int = Field(default=0, ge=0, le=10000, examples=[3])
     rewatches: int = Field(default=0, ge=0, le=100, examples=[2])
     score: int = Field(default=0, ge=0, le=10, examples=[8])
-    start_date: UnixTimestamp | None = None
-    end_date: UnixTimestamp | None = None
+    start_date: ListDate | None = None
+    end_date: ListDate | None = None
     status: WatchStatusEnum
 
     @model_validator(mode="after")

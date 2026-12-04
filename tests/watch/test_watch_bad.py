@@ -1,4 +1,6 @@
 from client_requests import request_watch_add
+from app.utils import to_timestamp, utcnow
+from datetime import datetime, timedelta
 from fastapi import status
 
 
@@ -94,3 +96,45 @@ async def test_watch_bad_episodes(
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "watch:bad_episodes"
+
+
+async def test_watch_bad_dates(
+    client,
+    create_test_user,
+    aggregator_anime,
+    get_test_token,
+):
+    now = utcnow()
+
+    # Overflowing, boolean and implausible dates are refused
+    bad_dates = [
+        10**20,
+        float("inf"),
+        True,
+        to_timestamp(datetime(1899, 12, 31)),
+        to_timestamp(now + timedelta(days=8)),
+    ]
+
+    for start_date in bad_dates:
+        response = await request_watch_add(
+            client,
+            "bocchi-the-rock-9e172d",
+            get_test_token,
+            {"status": "watching", "start_date": start_date},
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "system:validation_error"
+
+    # Planned start within a week is fine
+    response = await request_watch_add(
+        client,
+        "bocchi-the-rock-9e172d",
+        get_test_token,
+        {
+            "status": "planned",
+            "start_date": to_timestamp(now + timedelta(days=6)),
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK

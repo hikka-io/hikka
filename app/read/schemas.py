@@ -7,12 +7,12 @@ from app.common.schemas.read import ReadStatusEnum
 from app.common.schemas.user import UserResponse
 from pydantic import Field, field_validator
 from app.schemas import PaginationResponse
+from app.common.fields import ListDate
 from pydantic import model_validator
 from app import constants
 from enum import Enum
 
 from app.schemas import (
-    UnixTimestamp,
     CustomModel,
     YearsMixin,
 )
@@ -31,8 +31,8 @@ class ReadArgs(CustomModel):
     volumes: int = Field(default=0, ge=0, le=10000, examples=[3])
     rereads: int = Field(default=0, ge=0, le=100, examples=[2])
     score: int = Field(default=0, ge=0, le=10, examples=[8])
-    start_date: UnixTimestamp | None = None
-    end_date: UnixTimestamp | None = None
+    start_date: ListDate | None = None
+    end_date: ListDate | None = None
     status: ReadStatusEnum
 
     @model_validator(mode="after")
