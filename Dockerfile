@@ -6,13 +6,14 @@ ENV VIRTUAL_ENV=/project/.venv \
 
 FROM base as builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
-
 ENV UV_PYTHON_DOWNLOADS=never \
     UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    PIP_ROOT_USER_ACTION=ignore
 
 RUN apk add gcc python3-dev musl-dev linux-headers
+
+RUN pip install uv==0.13.13
 
 WORKDIR /project
 
