@@ -19,7 +19,9 @@ class FavouriteStatsResponse(CustomModel):
 
 
 class UserStatsResponse(CustomModel):
-    favourites_count: FavouriteStatsResponse
+    favourites_count: FavouriteStatsResponse = Field(
+        default_factory=FavouriteStatsResponse
+    )
     comments_count: int = 0
     reviews_count: int = 0
     edits_count: int = 0

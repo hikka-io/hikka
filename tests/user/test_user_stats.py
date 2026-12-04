@@ -19,6 +19,13 @@ async def test_user_stats_favourites(
     get_test_token,
     test_session,
 ):
+    # User without stats digest gets zero counts
+    response = await request_user_stats(client, "testuser")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["favourites_count"]["anime"] == 0
+    assert response.json()["comments_count"] == 0
+
     # Add both anime and person to favourite
     await request_favourite_add(
         client, "anime", "bocchi-the-rock-9e172d", get_test_token
