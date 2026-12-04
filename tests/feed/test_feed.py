@@ -1,6 +1,7 @@
 from client_requests import request_create_collection
 from client_requests import request_create_article
 from client_requests import request_comments_write
+from datetime import datetime, timedelta, timezone
 from app.sync.feed import generate_feed_session
 from client_requests.feed import request_feed
 from fastapi import status
@@ -78,3 +79,17 @@ async def test_feed(
     response = await request_feed(client, {}, get_test_token)
     assert response.status_code == status.HTTP_200_OK
     assert len(response.json()) == 3
+
+    # Cursor with an offset means the same moment in UTC
+    created = response.json()[0]["created"]
+    offset = timezone(timedelta(hours=2))
+
+    for shift, entries_count in [(-3600, 0), (3600, 3)]:
+        before = datetime.fromtimestamp(created + shift, offset)
+
+        response = await request_feed(
+            client, {"before": before.isoformat()}, get_test_token
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.json()) == entries_count

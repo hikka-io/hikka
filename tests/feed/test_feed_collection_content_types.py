@@ -111,3 +111,13 @@ async def test_feed_collection_content_types(
 
     assert response.status_code == status.HTTP_200_OK
     assert len(response.json()) == 1  # only article
+
+    # Empty list hides collections like other sections
+    response = await request_feed(
+        client,
+        {"collection_content_types": []},
+        get_test_token,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert len(response.json()) == 1  # only article

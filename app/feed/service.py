@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, case, or_
 from collections import defaultdict
 from app.utils import path_to_uuid
+from datetime import timezone
 from .schemas import FeedArgs
 from app import constants
 from uuid import UUID
@@ -170,12 +171,18 @@ async def get_user_feed(
 
     # Return older than
     if args.before:
+        before = args.before
+
+        # Feed times are stored as naive UTC
+        if before.tzinfo:
+            before = before.astimezone(timezone.utc)
+
         feed_query = feed_query.filter(
-            Feed.created < args.before.replace(tzinfo=None)
+            Feed.created < before.replace(tzinfo=None)
         )
 
     # Content specific filters
-    if args.collection_content_types:
+    if args.collection_content_types is not None:
         feed_query = feed_query.filter(
             or_(
                 Feed.filter_content_type.in_(args.collection_content_types),
