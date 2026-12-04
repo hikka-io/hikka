@@ -2,6 +2,7 @@ from app.models import Digest
 from app.utils import utcnow
 from starlette import status
 from app import constants
+import asyncio
 
 from tests.client_requests import (
     request_settings_ignored_notifications,
@@ -430,3 +431,34 @@ async def test_thirdparty_scope_checks(
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert response.json()["code"] == "permission:denied"
+
+
+async def test_thirdparty_code_redeemed_once(client, test_token):
+    client_info = await create_thirdparty_client(client, test_token)
+
+    response = await request_auth_token_request(
+        client,
+        test_token,
+        client_info["reference"],
+        [constants.SCOPE_READ_USER_DETAILS],
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    request_reference = response.json()["reference"]
+
+    # Parallel exchanges of one code give a single token
+    responses = await asyncio.gather(
+        *[
+            request_auth_token(client, request_reference, client_info["secret"])
+            for _ in range(2)
+        ]
+    )
+
+    assert sorted(response.status_code for response in responses) == [
+        status.HTTP_200_OK,
+        status.HTTP_400_BAD_REQUEST,
+    ]
+
+    for response in responses:
+        if response.status_code == status.HTTP_400_BAD_REQUEST:
+            assert response.json()["code"] == "auth:token_request_expired"

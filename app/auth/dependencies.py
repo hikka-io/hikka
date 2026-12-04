@@ -25,6 +25,7 @@ from app.service import (
 )
 
 from .service import (
+    expire_auth_token_request,
     get_auth_token_request,
     get_user_by_activation,
     get_user_by_reset,
@@ -170,6 +171,10 @@ async def validate_activation(
     if user.banned:
         raise Abort("auth", "banned")
 
+    # New email may have been taken while activation was pending
+    if user.new_email and await is_email_taken(session, user.new_email):
+        raise Abort("auth", "email-exists")
+
     # Let's have it here just in case
     if not user.activation_expire:
         raise Abort("auth", "activation-expired")
@@ -267,6 +272,10 @@ async def validate_auth_token_request(
 
     if not secrets.compare_digest(request.client.secret, args.client_secret):
         raise Abort("auth", "invalid-client-credentials")
+
+    # Code is used once even when parallel requests got this far
+    if not await expire_auth_token_request(session, request):
+        raise Abort("auth", "token-request-expired")
 
     return request
 

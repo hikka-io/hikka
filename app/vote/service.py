@@ -60,7 +60,11 @@ async def set_vote(
         vote = await insert_or_skip(
             session,
             vote_model,
-            ["content_type", "content_id", "user_id"],
+            [
+                vote_model.content_type,
+                vote_model.content_id,
+                vote_model.user_id,
+            ],
             {
                 "content_type": content_type,
                 "content_id": content.id,

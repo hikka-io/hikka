@@ -82,7 +82,7 @@ async def save_failure(
             updated=now,
         )
         .on_conflict_do_update(
-            index_elements=["log_id", "action"],
+            index_elements=[SyncFailure.log_id, SyncFailure.action],
             set_={
                 "attempts": SyncFailure.attempts + 1,
                 "error": repr(error),

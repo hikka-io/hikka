@@ -59,7 +59,7 @@ async def save_digests(session: AsyncSession, name: str, digests: dict):
             insert(Digest)
             .values(values_chunk)
             .on_conflict_do_update(
-                index_elements=["user_id", "name"],
+                index_elements=[Digest.user_id, Digest.name],
                 set_={
                     "updated": insert(Digest).excluded.updated,
                     "data": insert(Digest).excluded.data,

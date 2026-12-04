@@ -353,6 +353,13 @@ async def accept_pending_edit(
 
     content = edit.content
 
+    # Lock content so parallel accepts don't drop each other's locked fields
+    await session.refresh(
+        content,
+        [column.key for column in inspect(content).mapper.column_attrs],
+        with_for_update=True,
+    )
+
     # Content may have caught up with edit since it was created
     # so we only apply and store fields which still differ
     edit.after = check_after(edit.after, content)

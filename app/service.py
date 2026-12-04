@@ -237,7 +237,7 @@ async def get_anime_watch(session: AsyncSession, anime: Anime, user: User):
 async def insert_or_skip(
     session: AsyncSession,
     model,
-    index_elements: list[str],
+    index_elements: list,
     values: dict,
     index_where=None,
 ):
@@ -271,7 +271,7 @@ async def get_or_create_anime_watch(
     if watch := await insert_or_skip(
         session,
         AnimeWatch,
-        ["anime_id", "user_id"],
+        [AnimeWatch.anime_id, AnimeWatch.user_id],
         {
             "anime_id": anime.id,
             "user_id": user.id,

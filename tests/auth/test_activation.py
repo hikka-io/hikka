@@ -1,8 +1,10 @@
 from sqlalchemy import select, desc
+from datetime import timedelta
 from app.utils import utcnow
 from app.models import Log
 from fastapi import status
 from app import constants
+import helpers
 
 from client_requests import (
     request_activation_resend,
@@ -104,3 +106,24 @@ async def test_activation(client, test_session, create_test_user_not_activated):
     assert log.log_type == constants.LOG_ACTIVATION
     assert log.user == create_test_user_not_activated
     assert log.data == {}
+
+
+async def test_activation_email_taken(client, test_session, create_test_user):
+    user = create_test_user
+    user.new_email = "taken@mail.com"
+    user.activation_token = "email-change-token"
+    user.activation_expire = utcnow() + timedelta(hours=1)
+    await test_session.commit()
+
+    # Someone else signs up with that address while change is pending
+    await helpers.create_user(
+        test_session, username="other", email="taken@mail.com"
+    )
+
+    response = await request_activation(client, "email-change-token")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "auth:email_exists"
+
+    await test_session.refresh(user)
+    assert user.email == "user@mail.com"

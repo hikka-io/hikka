@@ -292,3 +292,49 @@ async def test_edit_accept_content_changed(
     # English title shouldn't be locked since edit didn't change it
     await test_session.refresh(anime)
     assert anime.ignored_fields == ["title_ua"]
+
+
+async def test_edit_accept_parallel_fields(
+    client,
+    aggregator_anime,
+    aggregator_anime_info,
+    create_test_user_moderator,
+    get_test_token,
+    test_session,
+):
+    edit_ids = []
+
+    # Two pending edits change different fields of one title
+    for after in [
+        {"title_en": "Bocchi The Rock!"},
+        {"synopsis_en": "New synopsis"},
+    ]:
+        response = await request_create_edit(
+            client,
+            get_test_token,
+            "anime",
+            "bocchi-the-rock-9e172d",
+            {"description": "Brief description", "after": after},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        edit_ids.append(response.json()["edit_id"])
+
+    # Accepting both at once keeps both fields locked
+    responses = await asyncio.gather(
+        *[
+            request_accept_edit(client, get_test_token, edit_id)
+            for edit_id in edit_ids
+        ]
+    )
+
+    assert [response.status_code for response in responses] == [
+        status.HTTP_200_OK
+    ] * 2
+
+    anime = await test_session.scalar(
+        select(Anime).filter(Anime.slug == "bocchi-the-rock-9e172d")
+    )
+
+    assert "title_en" in anime.ignored_fields
+    assert "synopsis_en" in anime.ignored_fields

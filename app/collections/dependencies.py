@@ -157,6 +157,9 @@ async def validate_collection_update(
         ):
             raise Abort("permission", "denied")
 
+        # Content compared below can't change before the service commits
+        await service.lock_collection(session, collection)
+
         if collection.labels_order != args.labels_order:
             raise Abort("collections", "moderator-content-update")
 

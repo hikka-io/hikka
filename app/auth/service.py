@@ -1,6 +1,6 @@
 from app.models import User, AuthToken, UserOAuth, AuthTokenRequest, Client
 from app.common.auth.service import normalize_email, is_email_taken
-from sqlalchemy import select, func, ScalarResult
+from sqlalchemy import select, update, func, ScalarResult
 from app.utils import hashpwd, new_token, utcnow
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.service import get_user_by_username
@@ -278,6 +278,27 @@ async def get_auth_token_request(
     )
 
 
+async def expire_auth_token_request(
+    session: AsyncSession, request: AuthTokenRequest
+) -> bool:
+    now = utcnow()
+
+    # Parallel request with same code waits for this row lock and then
+    # finds it expired since condition is checked again after the wait
+    expired_id = await session.scalar(
+        update(AuthTokenRequest)
+        .filter(
+            AuthTokenRequest.id == request.id,
+            AuthTokenRequest.expiration > now,
+        )
+        .values(expiration=now - timedelta(minutes=1))
+        .returning(AuthTokenRequest.id)
+        .execution_options(synchronize_session=False)
+    )
+
+    return expired_id is not None
+
+
 async def create_auth_token_from_request(
     session: AsyncSession, request: AuthTokenRequest
 ):
@@ -286,9 +307,6 @@ async def create_auth_token_from_request(
     # Add client and scope to just created token
     token.client = request.client
     token.scope = request.scope
-
-    # Expire token request
-    request.expiration = utcnow() - timedelta(minutes=1)
 
     await session.commit()
 

@@ -1,5 +1,5 @@
+from sqlalchemy import select, delete, desc, func, case
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func, case
 from sqlalchemy.orm import with_expression
 from app.models import User, Follow
 from app.utils import utcnow
@@ -7,6 +7,7 @@ from app import constants
 
 from app.service import (
     get_followed_user_ids,
+    insert_or_skip,
     create_log,
 )
 
@@ -37,15 +38,18 @@ async def is_following(session: AsyncSession, followed_user: User, user: User):
 
 
 async def follow(session: AsyncSession, followed_user: User, user: User):
-    follow = Follow(
-        **{
-            "followed_user": followed_user,
+    # Parallel request may have followed first
+    if not await insert_or_skip(
+        session,
+        Follow,
+        [Follow.followed_user_id, Follow.user_id],
+        {
+            "followed_user_id": followed_user.id,
             "created": utcnow(),
-            "user": user,
-        }
-    )
-
-    session.add(follow)
+            "user_id": user.id,
+        },
+    ):
+        return True
 
     await create_log(
         session,
@@ -60,9 +64,16 @@ async def follow(session: AsyncSession, followed_user: User, user: User):
 
 
 async def unfollow(session: AsyncSession, followed_user: User, user: User):
-    follow = await get_follow(session, followed_user, user)
+    result = await session.execute(
+        delete(Follow).filter(
+            Follow.followed_user_id == followed_user.id,
+            Follow.user_id == user.id,
+        )
+    )
 
-    await session.delete(follow)
+    # Parallel request may have unfollowed first
+    if result.rowcount == 0:
+        return False
 
     await create_log(
         session,

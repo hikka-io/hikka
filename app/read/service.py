@@ -139,7 +139,7 @@ async def get_or_create_read(
     if read := await insert_or_skip(
         session,
         read_model,
-        ["content_type", "content_id", "user_id"],
+        [read_model.content_type, read_model.content_id, read_model.user_id],
         {
             "content_type": content_type,
             "content_id": content.id,

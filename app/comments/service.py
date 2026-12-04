@@ -158,7 +158,7 @@ async def insert_review(
     review = await insert_or_skip(
         session,
         Review,
-        ["content_type", "content_id", "author_id"],
+        [Review.content_type, Review.content_id, Review.author_id],
         {
             "content_type": comment.content_type,
             "content_id": comment.content_id,

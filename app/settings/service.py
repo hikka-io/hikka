@@ -290,7 +290,9 @@ async def get_or_create_watch_entries(
     # so unique index decides which one creates them
     created = await session.scalars(
         insert(AnimeWatch)
-        .on_conflict_do_nothing(index_elements=["anime_id", "user_id"])
+        .on_conflict_do_nothing(
+            index_elements=[AnimeWatch.anime_id, AnimeWatch.user_id]
+        )
         .returning(AnimeWatch),
         [
             {
@@ -370,7 +372,11 @@ async def get_or_create_read_entries(
         created = await session.scalars(
             insert(read_model)
             .on_conflict_do_nothing(
-                index_elements=["content_type", "content_id", "user_id"],
+                index_elements=[
+                    read_model.content_type,
+                    read_model.content_id,
+                    read_model.user_id,
+                ],
                 index_where=Read.deleted == False,  # noqa: E712
             )
             .returning(read_model),

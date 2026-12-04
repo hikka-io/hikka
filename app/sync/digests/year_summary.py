@@ -720,7 +720,7 @@ async def digest_year_summary():
                     data=data,
                 )
                 .on_conflict_do_update(
-                    index_elements=["user_id", "name"],
+                    index_elements=[Digest.user_id, Digest.name],
                     set_={
                         "updated": now,
                         "data": data,

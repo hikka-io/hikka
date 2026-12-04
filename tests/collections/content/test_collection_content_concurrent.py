@@ -1,7 +1,9 @@
 from client_requests import request_delete_collection_content
 from client_requests import request_add_collection_content
+from client_requests import request_update_collection
 from client_requests import request_collection_info
 from fastapi import status
+from app import constants
 import asyncio
 
 
@@ -88,3 +90,74 @@ async def test_collection_content_concurrent(
         "Great",
         "Great",
     ]
+
+
+async def test_collection_moderator_update_concurrent(
+    client,
+    aggregator_anime,
+    aggregator_anime_info,
+    create_anime_collection,
+    create_dummy_user,
+    create_test_user_admin,
+    get_dummy_token,
+    get_test_token,
+):
+    reference = await create_anime_collection(
+        get_dummy_token,
+        [
+            ("fullmetal-alchemist-brotherhood-fc524a", None),
+            ("bocchi-the-rock-9e172d", None),
+        ],
+    )
+
+    update_args = {
+        "title": "Moderated title",
+        "tags": [],
+        "content_type": "anime",
+        "description": "Description",
+        "labels_order": [],
+        "visibility": constants.COLLECTION_PUBLIC,
+        "spoiler": False,
+        "nsfw": False,
+        "content": [
+            {
+                "slug": "fullmetal-alchemist-brotherhood-fc524a",
+                "comment": None,
+                "label": None,
+                "order": 1,
+            },
+            {
+                "slug": "bocchi-the-rock-9e172d",
+                "comment": None,
+                "label": None,
+                "order": 2,
+            },
+        ],
+    }
+
+    # Owner adds entry while admin saves the content as it was
+    add_response, update_response = await asyncio.gather(
+        request_add_collection_content(
+            client, reference, get_dummy_token, "kimi-no-na-wa-945779"
+        ),
+        request_update_collection(
+            client, reference, get_test_token, update_args
+        ),
+    )
+
+    assert add_response.status_code == status.HTTP_200_OK
+
+    if update_response.status_code != status.HTTP_200_OK:
+        assert update_response.status_code == status.HTTP_400_BAD_REQUEST
+        assert (
+            update_response.json()["code"]
+            == "collections:moderator_content_update"
+        )
+
+    # Admin save never drops the entry owner added
+    response = await request_collection_info(client, reference)
+    slugs = [
+        entry["content"]["slug"] for entry in response.json()["collection"]
+    ]
+
+    assert "kimi-no-na-wa-945779" in slugs

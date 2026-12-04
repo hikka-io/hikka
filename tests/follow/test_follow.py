@@ -8,6 +8,7 @@ from sqlalchemy import select, desc
 from app.models import Log
 from fastapi import status
 from app import constants
+import asyncio
 
 
 async def test_not_followed(
@@ -147,3 +148,49 @@ async def test_followers(
     response = await request_followers(client, "dummy")
     assert len(response.json()["list"]) == 1
     assert response.json()["list"][0]["username"] == "testuser"
+
+
+async def test_follow_parallel(
+    client,
+    create_test_user,
+    create_dummy_user,
+    get_test_token,
+    test_session,
+):
+    # Double click follows once without server errors
+    responses = await asyncio.gather(
+        *[request_follow(client, get_test_token, "dummy") for _ in range(2)]
+    )
+
+    assert sorted(response.status_code for response in responses) in [
+        [status.HTTP_200_OK, status.HTTP_200_OK],
+        [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST],
+    ]
+
+    response = await request_follow_stats(client, "dummy")
+    assert response.json()["followers"] == 1
+
+    # Same goes for unfollowing
+    responses = await asyncio.gather(
+        *[request_unfollow(client, get_test_token, "dummy") for _ in range(2)]
+    )
+
+    assert sorted(response.status_code for response in responses) in [
+        [status.HTTP_200_OK, status.HTTP_200_OK],
+        [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST],
+    ]
+
+    response = await request_follow_stats(client, "dummy")
+    assert response.json()["followers"] == 0
+
+    # Each change is logged once
+    result = await test_session.scalars(
+        select(Log.log_type).filter(
+            Log.log_type.in_([constants.LOG_FOLLOW, constants.LOG_UNFOLLOW])
+        )
+    )
+
+    assert sorted(result.all()) == [
+        constants.LOG_FOLLOW,
+        constants.LOG_UNFOLLOW,
+    ]

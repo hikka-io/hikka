@@ -15,7 +15,7 @@ async def queue_update(session: AsyncSession, name: str, key: UUID | str):
         insert(SyncUpdate)
         .values(name=name, key=str(key), created=now, updated=now)
         .on_conflict_do_update(
-            index_elements=["name", "key"],
+            index_elements=[SyncUpdate.name, SyncUpdate.key],
             set_={"version": SyncUpdate.version + 1, "updated": now},
         )
     )
