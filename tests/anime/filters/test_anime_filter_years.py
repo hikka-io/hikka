@@ -3,7 +3,7 @@ from fastapi import status
 
 
 async def test_anime_filter_years(
-    client, aggregator_anime, aggregator_anime_info
+    client, mock_meilisearch, aggregator_anime, aggregator_anime_info
 ):
     # Check year range between 2010 and 2018
     response = await request_anime_search(client, {"years": [2010, 2018]})
@@ -58,3 +58,19 @@ async def test_anime_filter_years(
     )
 
     assert response.status_code == status.HTTP_200_OK
+
+    # Text search keeps database logic: (years AND seasons) OR airing seasons
+    await request_anime_search(
+        client,
+        {
+            "query": "test",
+            "years": [2010, 2011],
+            "include_multiseason": True,
+            "season": ["summer"],
+        },
+    )
+
+    assert mock_meilisearch.calls[0]["filter"] == [
+        "(year>=2010 AND year<=2011 AND season IN [summer]) "
+        "OR airing_seasons IN [summer_2010, summer_2011]",
+    ]

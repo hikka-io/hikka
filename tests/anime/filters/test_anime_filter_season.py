@@ -3,7 +3,7 @@ from fastapi import status
 
 
 async def test_anime_filter_season(
-    client, aggregator_anime, aggregator_anime_info
+    client, mock_meilisearch, aggregator_anime, aggregator_anime_info
 ):
     # Get anime with fall season
     response = await request_anime_search(client, {"season": ["fall"]})
@@ -28,6 +28,13 @@ async def test_anime_filter_season(
     assert len(response.json()["list"]) == 5
     assert response.json()["list"][0]["season"] == "summer"
     assert response.json()["list"][1]["season"] == "fall"
+
+    # Text search matches any of the seasons like database search does
+    await request_anime_search(
+        client, {"query": "test", "season": ["summer", "fall"]}
+    )
+
+    assert mock_meilisearch.calls[0]["filter"] == ["season IN [summer, fall]"]
 
     # Check for bad season
     response = await request_anime_search(client, {"season": ["bad"]})

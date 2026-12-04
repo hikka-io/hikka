@@ -14,7 +14,6 @@ def build_anime_filters(
         f"media_type = {media_type}" for media_type in search.media_type
     ]
 
-    season = [f"season = {season}" for season in search.season]
     producers = [f"producers = {producer}" for producer in search.producers]
     studios = [f"studios = {studio}" for studio in search.studios]
 
@@ -60,20 +59,15 @@ def build_anime_filters(
         ):
             for year_tmp in range(search.years[0], search.years[1] + 1):
                 for season_tmp in search.season:
-                    airing_seasons.append(
-                        f"airing_seasons = {season_tmp}_{year_tmp}"
-                    )
+                    airing_seasons.append(f"{season_tmp}_{year_tmp}")
 
         # If user passed 2 complex year filters we build it here
         if isinstance(search.years[0], tuple) and isinstance(
             search.years[1], tuple
         ):
-            airing_seasons += [
-                f"airing_seasons = {airing_season}"
-                for airing_season in enumerate_seasons(
-                    search.years[0], search.years[1]
-                )
-            ]
+            airing_seasons += enumerate_seasons(
+                search.years[0], search.years[1]
+            )
 
     if search.years[0] and isinstance(search.years[0], int):
         year.append(f"year>={search.years[0]}")
@@ -81,13 +75,22 @@ def build_anime_filters(
     if search.years[1] and isinstance(search.years[1], int):
         year.append(f"year<={search.years[1]}")
 
-    # I really hate this but we need it for multiseason titles
-    # https://www.meilisearch.com/docs/reference/api/search#filter
-    convoluted_filters = (
-        [*year, *season]
-        if len(airing_seasons) == 0
-        else [[*year, *season], airing_seasons]
-    )
+    season_filters = [*year]
+
+    if search.season:
+        season_filters.append(f"season IN [{', '.join(search.season)}]")
+
+    # Same as SQL search: (years AND seasons) OR airing seasons
+    convoluted_filters = season_filters
+
+    if airing_seasons:
+        airing_filter = f"airing_seasons IN [{', '.join(airing_seasons)}]"
+
+        convoluted_filters = (
+            [f"({' AND '.join(season_filters)}) OR {airing_filter}"]
+            if season_filters
+            else [airing_filter]
+        )
 
     search_filters = [
         translated,

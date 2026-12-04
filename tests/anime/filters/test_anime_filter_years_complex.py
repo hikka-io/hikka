@@ -3,7 +3,7 @@ from fastapi import status
 
 
 async def test_anime_filter_years_complex(
-    client, aggregator_anime, aggregator_anime_info
+    client, mock_meilisearch, aggregator_anime, aggregator_anime_info
 ):
     response = await request_anime_search(
         client, {"years": [["winter", 2011], ["winter", 2013]]}
@@ -13,6 +13,29 @@ async def test_anime_filter_years_complex(
 
     assert len(response.json()["list"]) == 1
     assert response.json()["list"][0]["slug"] == "steinsgate-f29797"
+
+    # Text search builds the same season range filter
+    await request_anime_search(
+        client,
+        {"query": "test", "years": [["winter", 2011], ["spring", 2011]]},
+    )
+
+    await request_anime_search(
+        client,
+        {
+            "query": "test",
+            "years": [["winter", 2011], ["spring", 2011]],
+            "season": ["fall"],
+        },
+    )
+
+    assert mock_meilisearch.calls[0]["filter"] == [
+        "airing_seasons IN [winter_2011, spring_2011]"
+    ]
+
+    assert mock_meilisearch.calls[1]["filter"] == [
+        "(season IN [fall]) OR airing_seasons IN [winter_2011, spring_2011]"
+    ]
 
     # Season ranges are bound by the same years limit
     response = await request_anime_search(
