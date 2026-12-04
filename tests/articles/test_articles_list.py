@@ -76,6 +76,18 @@ async def test_articles_list(
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["pagination"]["total"] == 3
 
+    # Linked content is shown without loading its genres
+    content_slugs = {
+        entry["content"]["slug"]
+        for entry in response.json()["list"]
+        if entry["content"]
+    }
+
+    assert content_slugs == {
+        "fullmetal-alchemist-brotherhood-fc524a",
+        "bocchi-the-rock-9e172d",
+    }
+
     article = await test_session.scalar(
         select(Article).filter(
             Article.slug == response.json()["list"][0]["slug"]

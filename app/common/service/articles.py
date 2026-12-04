@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from collections import defaultdict
+from sqlalchemy.orm import lazyload
 from sqlalchemy import select
 from app import constants
 
@@ -38,27 +39,27 @@ async def load_articles_content(
 
     if constants.CONTENT_ANIME in references:
         anime = await session.scalars(
-            select(Anime).filter(
-                Anime.id.in_(list(references[constants.CONTENT_ANIME]))
-            )
+            select(Anime)
+            .filter(Anime.id.in_(list(references[constants.CONTENT_ANIME])))
+            .options(lazyload(Anime.genres), lazyload(Anime.studios))
         )
 
         anime_dict = {entry.id: entry for entry in anime.all()}
 
     if constants.CONTENT_MANGA in references:
         manga = await session.scalars(
-            select(Manga).filter(
-                Manga.id.in_(list(references[constants.CONTENT_MANGA]))
-            )
+            select(Manga)
+            .filter(Manga.id.in_(list(references[constants.CONTENT_MANGA])))
+            .options(lazyload(Manga.genres), lazyload(Manga.magazines))
         )
 
         manga_dict = {entry.id: entry for entry in manga.all()}
 
     if constants.CONTENT_NOVEL in references:
         novel = await session.scalars(
-            select(Novel).filter(
-                Novel.id.in_(list(references[constants.CONTENT_NOVEL]))
-            )
+            select(Novel)
+            .filter(Novel.id.in_(list(references[constants.CONTENT_NOVEL])))
+            .options(lazyload(Novel.genres), lazyload(Novel.magazines))
         )
 
         novel_dict = {entry.id: entry for entry in novel.all()}
