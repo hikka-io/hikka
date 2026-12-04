@@ -1,7 +1,7 @@
+from sqlalchemy import select, desc, func
 from client_requests import request_login
+from app.models import AuthToken, Log
 from unittest.mock import patch, Mock
-from sqlalchemy import select, desc
-from app.models import Log
 from fastapi import status
 from app import constants
 import aiohttp
@@ -17,6 +17,21 @@ async def test_login(client, create_test_user, test_session):
     assert log.log_type == constants.LOG_LOGIN
     assert log.user == create_test_user
     assert log.data == {}
+
+    # Banned user gets no new token
+    create_test_user.banned = True
+    await test_session.commit()
+
+    tokens_count = await test_session.scalar(select(func.count(AuthToken.id)))
+    response = await request_login(client, "user@mail.com", "password")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "auth:banned"
+
+    assert (
+        await test_session.scalar(select(func.count(AuthToken.id)))
+        == tokens_count
+    )
 
 
 async def test_login_bad_password(client, create_test_user):

@@ -79,6 +79,20 @@ async def test_password_reset_confirm(client, test_session, create_test_user):
         select(User).filter(User.email == "user@mail.com")
     )
 
+    # Banned user can't reset password
+    user.banned = True
+    await test_session.commit()
+
+    response = await request_password_confirm(
+        client, user.password_reset_token, "new_password"
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "auth:banned"
+
+    user.banned = False
+    await test_session.commit()
+
     # Reset password
     response = await request_password_confirm(
         client, user.password_reset_token, "new_password"

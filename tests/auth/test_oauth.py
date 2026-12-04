@@ -1,6 +1,6 @@
+from sqlalchemy import select, desc, func
 from app.utils import is_valid_username
 from unittest.mock import patch, Mock
-from sqlalchemy import select, desc
 from app.models import Log, User
 from fastapi import status
 from app import constants
@@ -97,6 +97,28 @@ async def test_valid_oauth_login(client, mock_oauth_data, test_session):
     log = await test_session.scalar(select(Log).order_by(desc(Log.created)))
     assert log.log_type == constants.LOG_LOGIN_OAUTH
     assert log.data["provider"] == "google"
+
+    # Linked account that is banned or deleted gets no token or log
+    user = await test_session.scalar(select(User))
+    logs_count = await test_session.scalar(select(func.count(Log.id)))
+
+    user.banned = True
+    await test_session.commit()
+
+    response = await request_oauth_post(client, "google", "code")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "auth:banned"
+
+    user.role = constants.ROLE_DELETED
+    await test_session.commit()
+
+    response = await request_oauth_post(client, "google", "code")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "user:deleted"
+
+    assert await test_session.scalar(select(func.count(Log.id))) == logs_count
 
 
 async def test_oauth_login_email_exists(

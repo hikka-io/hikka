@@ -74,6 +74,18 @@ async def test_activation(client, test_session, create_test_user_not_activated):
     # Get test user
     user = create_test_user_not_activated
 
+    # Banned user can't activate account
+    user.banned = True
+    await test_session.commit()
+
+    response = await request_activation(client, user.activation_token)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "auth:banned"
+
+    user.banned = False
+    await test_session.commit()
+
     # Activate account
     response = await request_activation(client, user.activation_token)
 

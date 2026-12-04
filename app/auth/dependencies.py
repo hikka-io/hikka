@@ -103,6 +103,9 @@ async def validate_login(
     if not await checkpwd(login.password, user.password_hash):
         raise Abort("auth", "invalid-password")
 
+    if user.banned:
+        raise Abort("auth", "banned")
+
     return user
 
 
@@ -142,6 +145,14 @@ async def get_user_oauth(
         if email and (await is_email_taken(session, email)):
             raise Abort("auth", "email-exists")
 
+        return None
+
+    if oauth.user.role == constants.ROLE_DELETED:
+        raise Abort("user", "deleted")
+
+    if oauth.user.banned:
+        raise Abort("auth", "banned")
+
     return oauth
 
 
@@ -155,6 +166,9 @@ async def validate_activation(
 
     if user.role == constants.ROLE_DELETED:
         raise Abort("user", "deleted")
+
+    if user.banned:
+        raise Abort("auth", "banned")
 
     # Let's have it here just in case
     if not user.activation_expire:
@@ -202,6 +216,9 @@ async def validate_password_confirm(
 
     if user.role == constants.ROLE_DELETED:
         raise Abort("user", "deleted")
+
+    if user.banned:
+        raise Abort("auth", "banned")
 
     # Just in case
     if not user.password_reset_expire:
