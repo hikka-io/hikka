@@ -16,5 +16,4 @@ async def get_digest(
 
 async def set_privacy(session: AsyncSession, digest: Digest, private: bool):
     digest.private = private
-    await session.commit()
     return digest

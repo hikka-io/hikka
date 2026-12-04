@@ -55,6 +55,9 @@ async def update_digest_privacy(
     request_user: User = Depends(auth_required()),
     session: AsyncSession = Depends(get_session),
 ):
+    if digest.private == args.private:
+        return digest
+
     await service.set_privacy(session, digest, args.private)
     await create_log(
         session,
