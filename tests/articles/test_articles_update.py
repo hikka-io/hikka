@@ -4,9 +4,9 @@ from client_requests import request_create_article
 from client_requests import request_update_article
 from unittest.mock import AsyncMock, MagicMock
 from client_requests import request_upload
+from sqlalchemy import select, desc, func
 from app.models.user.user import User
 from app.models import Image, Article
-from sqlalchemy import select, desc
 from app.models import Log
 from fastapi import status
 from app import constants
@@ -162,6 +162,7 @@ async def test_articles_update(
     ]
 
     assert r_data["title"] == "Amazing title"
+    assert r_data["content"]["slug"] == "bocchi-the-rock-9e172d"
 
     # Check log
     log = await test_session.scalar(select(Log).order_by(desc(Log.created)))
@@ -204,6 +205,31 @@ async def test_articles_update(
     )
 
     assert response.status_code == status.HTTP_200_OK
+
+    # Removed link is gone from response
+    assert response.json()["content"] is None
+
+    article_args["content"] = {
+        "content_type": "anime",
+        "slug": "bocchi-the-rock-9e172d",
+    }
+
+    response = await request_update_article(
+        client, article_slug, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["content"]["slug"] == "bocchi-the-rock-9e172d"
+
+    # Same link sent again isn't logged as a change
+    logs_count = await test_session.scalar(select(func.count(Log.id)))
+
+    response = await request_update_article(
+        client, article_slug, get_test_token, article_args
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert await test_session.scalar(select(func.count(Log.id))) == logs_count
 
 
 async def test_articles_update_admin(

@@ -118,6 +118,9 @@ async def test_articles_create(
     assert image.attachment_content_type == constants.CONTENT_ARTICLE
     assert image.attachment_content_id == article.id
 
+    # Log points at linked anime rather than article itself
+    assert log.data["content_id"] == str(article.content_id)
+
     # Text in nested nodes counts towards 65536 characters limit
     article_args = {
         "document": [

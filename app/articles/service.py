@@ -164,7 +164,7 @@ async def create_article(
         article.id,
         {
             "content_type": article.content_type,
-            "content_id": article.reference,
+            "content_id": content.reference if content else None,
             "document": article.document,
             "category": article.category,
             "trusted": article.trusted,
@@ -241,7 +241,7 @@ async def update_article(
         after["content_type"] = None
         after["content_id"] = None
 
-    if content:
+    if content and content.id != article.content_id:
         # New content being added to article
         if article.content_id is None:
             before["content_type"] = None
@@ -257,6 +257,8 @@ async def update_article(
 
         after["content_type"] = article.content_type
         after["content_id"] = str(article.content_id)
+
+    article.content = content
 
     # Update tags
     # TODO: we probably should do that in sync to prevent inconsistencies
