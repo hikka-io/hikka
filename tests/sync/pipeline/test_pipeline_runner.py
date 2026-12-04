@@ -1,3 +1,4 @@
+from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
 from app.models import SystemTimestamp, SyncFailure, Log
 from app.sync.pipeline.actions import actions
 from unittest.mock import patch, AsyncMock
@@ -140,23 +141,36 @@ async def test_pipeline_failure(test_session):
 async def test_pipeline_temporary_error(test_session):
     base = await create_logs(test_session)
 
+    class FakePostgresError(Exception):
+        def __init__(self, sqlstate):
+            self.sqlstate = sqlstate
+
+    # Lost connection, busy pool, too many connections and server restart
+    errors = [
+        ConnectionRefusedError("Database is down"),
+        PoolTimeoutError("Connection pool is busy"),
+        DBAPIError("SELECT 1", None, FakePostgresError("53300")),
+        DBAPIError("SELECT 1", None, FakePostgresError("57P03")),
+    ]
+
     async def flaky(session, log):
         session.add(
             SystemTimestamp(name=f"flaky-{log.data['n']}", timestamp=utcnow())
         )
 
         if log.data["n"] == 2:
-            raise ConnectionRefusedError("Database is down")
+            raise error
 
-    with pytest.raises(ConnectionRefusedError):
-        await process_logs(test_session, {"a": [flaky]})
+    for error in errors:
+        with pytest.raises(type(error)):
+            await process_logs(test_session, {"a": [flaky]})
 
-    # Log is rolled back and waits for next run instead of being set aside
-    assert await get_names(test_session, "flaky-") == ["flaky-1"]
-    assert (await test_session.scalars(select(SyncFailure))).all() == []
+        # Log is rolled back and waits for next run instead of being set aside
+        assert await get_names(test_session, "flaky-") == ["flaky-1"]
+        assert (await test_session.scalars(select(SyncFailure))).all() == []
 
-    cursor = await get_cursor(test_session)
-    assert cursor.timestamp == base + timedelta(seconds=1)
+        cursor = await get_cursor(test_session)
+        assert cursor.timestamp == base + timedelta(seconds=1)
 
 
 def test_pipeline_action_names():

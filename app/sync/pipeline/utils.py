@@ -1,5 +1,5 @@
+from sqlalchemy.exc import DBAPIError, TimeoutError as PoolTimeoutError
 from app.aggregator.utils import send_crash_notification
-from sqlalchemy.exc import DBAPIError
 
 
 def is_temporary_error(error: Exception) -> bool:
@@ -7,12 +7,22 @@ def is_temporary_error(error: Exception) -> bool:
     if isinstance(error, OSError):
         return True
 
+    # No free connection in the pool for now
+    if isinstance(error, PoolTimeoutError):
+        return True
+
     if isinstance(error, DBAPIError):
         if error.connection_invalidated:
             return True
 
-        # Deadlock and serialization failure go away on their own
-        return getattr(error.orig, "sqlstate", None) in ["40P01", "40001"]
+        # Deadlock, serialization failure, too many connections
+        # and server starting or stopping go away on their own
+        return getattr(error.orig, "sqlstate", None) in [
+            "40P01",
+            "40001",
+            "53300",
+            "57P03",
+        ]
 
     return False
 
