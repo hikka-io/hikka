@@ -47,6 +47,7 @@ async def save_characters(session, data):
                 continue
 
             character.favorites = character_data["favorites"]
+            character.needs_search_update = True
             character.image_relation = image
             character.updated = updated
 

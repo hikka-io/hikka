@@ -1,6 +1,8 @@
+from sqlalchemy import select, update
 from app.models import Character
-from sqlalchemy import select
 from sqlalchemy import func
+from app import aggregator
+import helpers
 
 
 async def test_import_characters(test_session, aggregator_characters):
@@ -18,3 +20,25 @@ async def test_import_characters(test_session, aggregator_characters):
     assert character.name_en == "Edward Elric"
     assert character.needs_search_update is True
     assert character.favorites == 85959
+
+    # Indexed character with changed favourites goes back to search
+    await test_session.execute(
+        update(Character).values(needs_search_update=False)
+    )
+    await test_session.commit()
+
+    data = await helpers.load_json("tests/data/characters.json")
+
+    for entry in data["list"]:
+        if entry["content_id"] == character.content_id:
+            entry["favorites"] += 1
+
+    await aggregator.save_characters(test_session, data["list"])
+
+    flagged = await test_session.scalars(
+        select(Character.slug).filter(
+            Character.needs_search_update == True  # noqa: E712
+        )
+    )
+
+    assert flagged.all() == ["edward-elric-3a3963"]

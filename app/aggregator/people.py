@@ -45,6 +45,7 @@ async def save_people(session, data):
                 continue
 
             person.favorites = person_data["favorites"]
+            person.needs_search_update = True
             person.image_relation = image
             person.updated = updated
 

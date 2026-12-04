@@ -128,9 +128,10 @@ async def update_manga_info(session, manga, data):
             }
         )
 
-        manga.needs_search_update = True
-
         session.add(edit)
+
+    # Score, genres and companies change without an edit
+    manga.needs_search_update = True
 
     session.add(manga)
 

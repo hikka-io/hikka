@@ -74,6 +74,9 @@ async def process_companies_anime(session, anime, data):
             }
         )
 
+        # Studio and producer flags in search depend on linked anime
+        company.needs_search_update = True
+
         companies_anime.append(company_anime)
 
     return companies_anime
@@ -652,9 +655,10 @@ async def update_anime_info(session, anime, data):
             }
         )
 
-        anime.needs_search_update = True
-
         session.add(edit)
+
+    # Score, genres and companies change without an edit
+    anime.needs_search_update = True
 
     session.add(anime)
 

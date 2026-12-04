@@ -128,9 +128,10 @@ async def update_novel_info(session, novel, data):
             }
         )
 
-        novel.needs_search_update = True
-
         session.add(edit)
+
+    # Score, genres and companies change without an edit
+    novel.needs_search_update = True
 
     session.add(novel)
 

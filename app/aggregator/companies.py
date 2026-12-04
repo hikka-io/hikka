@@ -34,6 +34,7 @@ async def save_companies(session, data):
                 continue
 
             company.favorites = company_data["favorites"]
+            company.needs_search_update = True
             company.updated = updated
 
             add_companies.append(company)

@@ -5,7 +5,6 @@ from meilisearch_python_sdk import AsyncClient
 from app.models import Anime, CompanyAnime
 from sqlalchemy.orm import selectinload
 from app.database import sessionmanager
-from app.utils import get_season
 from sqlalchemy import select
 from app import constants
 from . import service
@@ -98,7 +97,6 @@ def anime_to_document(anime: Anime):
             studios.append(company_anime.company.slug)
 
     return {
-        "year": anime.start_date.year if anime.start_date else None,
         "genres": [genre.slug for genre in anime.genres],
         "start_date": to_timestamp(anime.start_date),
         "episodes_released": anime.episodes_released,
@@ -107,7 +105,6 @@ def anime_to_document(anime: Anime):
         "airing_seasons": anime.airing_seasons,
         "created": to_timestamp(anime.created),
         "updated": to_timestamp(anime.updated),
-        "season": get_season(anime.start_date),
         "translated_ua": anime.translated_ua,
         "native_score": anime.native_score,
         "media_type": anime.media_type,
@@ -117,6 +114,7 @@ def anime_to_document(anime: Anime):
         "title_ua": anime.title_ua,
         "title_en": anime.title_en,
         "title_ja": anime.title_ja,
+        "season": anime.season,
         "status": anime.status,
         "source": anime.source,
         "rating": anime.rating,
@@ -124,6 +122,7 @@ def anime_to_document(anime: Anime):
         "producers": producers,
         "mal_id": anime.mal_id,
         "score": anime.score,
+        "year": anime.year,
         "slug": anime.slug,
         "studios": studios,
     }

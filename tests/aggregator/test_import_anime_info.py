@@ -1,7 +1,9 @@
+from app.models import Anime, Edit, Company, CompanyAnime
+from sqlalchemy import select, update, delete, func
 from sqlalchemy.orm import selectinload
-from app.models import Anime, Edit
-from sqlalchemy import select
+from app import aggregator
 from app import constants
+import helpers
 
 
 async def test_import_anime_info(
@@ -355,3 +357,59 @@ async def test_import_anime_info(
             {"episode": 28, "airing_at": 1711116000},
         ],
     }
+
+
+async def test_import_anime_info_search_update(
+    test_session,
+    aggregator_genres,
+    aggregator_companies,
+    aggregator_anime,
+    aggregator_anime_info,
+):
+    anime = await test_session.scalar(
+        select(Anime)
+        .filter(Anime.slug == "fullmetal-alchemist-brotherhood-fc524a")
+        .options(selectinload(Anime.genres))
+    )
+
+    # Pretend everything is indexed and FMA lost its companies
+    await test_session.execute(
+        delete(CompanyAnime).filter(CompanyAnime.anime_id == anime.id)
+    )
+
+    await test_session.execute(update(Anime).values(needs_search_update=False))
+    await test_session.execute(
+        update(Company).values(needs_search_update=False)
+    )
+    await test_session.commit()
+
+    edits_count = await test_session.scalar(select(func.count(Edit.id)))
+
+    # Score change alone makes no edit but still reaches search
+    data = await helpers.load_json("tests/data/anime_info/fma.json")
+    data["score"] = 1.23
+
+    await aggregator.update_anime_info(test_session, anime, data)
+    await test_session.refresh(anime)
+
+    assert anime.score == 1.23
+    assert anime.needs_search_update is True
+    assert await test_session.scalar(select(func.count(Edit.id))) == edits_count
+
+    # Companies linked again get studio and producer flags recalculated
+    linked = await test_session.scalars(
+        select(CompanyAnime.company_id).filter(
+            CompanyAnime.anime_id == anime.id
+        )
+    )
+
+    linked_ids = set(linked.all())
+    assert linked_ids
+
+    flagged = await test_session.scalars(
+        select(Company.id).filter(
+            Company.needs_search_update == True  # noqa: E712
+        )
+    )
+
+    assert set(flagged.all()) == linked_ids

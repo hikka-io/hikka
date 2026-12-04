@@ -47,6 +47,16 @@ class FakeIndex:
 async def test_search_anime_sync(test_session, aggregator_anime):
     index = FakeIndex()
 
+    # Stored year and season win over start date like in database search
+    anime = await test_session.scalar(
+        select(Anime).filter(Anime.slug == "bocchi-the-rock-9e172d")
+    )
+
+    anime.season = "winter"
+    anime.year = 2100
+    test_session.add(anime)
+    await test_session.commit()
+
     await service.index_documents(
         test_session, index, anime_documents, primary_key="id", limit=5
     )
@@ -57,6 +67,16 @@ async def test_search_anime_sync(test_session, aggregator_anime):
     ids = [document["id"] for batch in index.batches for document in batch]
     assert len(set(ids)) == 17
     assert ids == sorted(ids)
+
+    document = next(
+        document
+        for batch in index.batches
+        for document in batch
+        if document["slug"] == "bocchi-the-rock-9e172d"
+    )
+
+    assert document["season"] == "winter"
+    assert document["year"] == 2100
 
     flagged = await test_session.scalar(
         select(func.count(Anime.id)).filter(
