@@ -26,7 +26,7 @@ async def test_token_hash(client, create_test_user, test_session):
     assert response.status_code == status.HTTP_200_OK
 
 
-async def test_token_hash_grace_period(client, create_test_user, test_session):
+async def test_token_hash_script(client, create_test_user, test_session):
     plaintext = new_token()
     now = utcnow()
 
@@ -42,10 +42,13 @@ async def test_token_hash_grace_period(client, create_test_user, test_session):
 
     await test_session.commit()
 
+    # Lookup only matches hashed secrets
     response = await request_me(client, plaintext)
-    assert response.status_code == status.HTTP_200_OK
 
-    # Script hashes plaintext secrets once and token keeps working
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "auth:invalid_token"
+
+    # Script hashes plaintext secrets once and token works again
     assert await hash_auth_tokens(test_session, batch_size=1) == 1
     assert await hash_auth_tokens(test_session) == 0
 

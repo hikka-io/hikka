@@ -345,10 +345,9 @@ async def get_anime_by_slug(session: AsyncSession, slug: str) -> Anime | None:
 async def get_auth_token(
     session: AsyncSession, secret: str
 ) -> AuthToken | None:
-    # TODO: Remove plain text check after tokens hashing is done
     return await session.scalar(
         select(AuthToken)
-        .filter(AuthToken.secret.in_([hash_token(secret), secret]))
+        .filter(AuthToken.secret == hash_token(secret))
         .options(
             selectinload(AuthToken.user),
             selectinload(AuthToken.client).selectinload(Client.user),
