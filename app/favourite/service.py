@@ -201,6 +201,12 @@ async def get_user_favourite_list(
             ),
         )
 
+    # Orphan characters have no page and can't be removed from favourites
+    if content_type == constants.CONTENT_CHARACTER:
+        query = query.filter(
+            content_model.orphan == False,  # noqa: E712
+        )
+
     if content_type == constants.CONTENT_COLLECTION:
         query = query.filter(
             Collection.deleted == False,  # noqa: E712
@@ -258,6 +264,11 @@ async def get_user_favourite_list_count(
     ]:
         query = query.filter(
             content_model.deleted == False,  # noqa: E712
+        )
+
+    if content_type == constants.CONTENT_CHARACTER:
+        query = query.filter(
+            content_model.orphan == False,  # noqa: E712
         )
 
     if content_type == constants.CONTENT_COLLECTION:

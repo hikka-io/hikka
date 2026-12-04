@@ -1,6 +1,8 @@
 from client_requests import request_create_collection
 from client_requests import request_favourite_list
 from client_requests import request_favourite_add
+from app.models import Character
+from sqlalchemy import update
 from fastapi import status
 from app import constants
 
@@ -166,3 +168,37 @@ async def test_favourite_list_collections_private(
 
     assert response.json()["pagination"]["total"] == 1
     assert len(response.json()["list"]) == 1
+
+
+async def test_favourite_list_characters_orphan(
+    client,
+    create_test_user,
+    aggregator_characters,
+    get_test_token,
+    test_session,
+):
+    response = await request_favourite_add(
+        client, "character", "edward-elric-3a3963", get_test_token
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    response = await request_favourite_list(client, "character", "testuser")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["pagination"]["total"] == 1
+
+    # Orphan character has no page and can't be removed from favourites
+    await test_session.execute(
+        update(Character)
+        .filter(Character.slug == "edward-elric-3a3963")
+        .values(orphan=True)
+    )
+
+    await test_session.commit()
+
+    response = await request_favourite_list(client, "character", "testuser")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["pagination"]["total"] == 0
+    assert response.json()["list"] == []

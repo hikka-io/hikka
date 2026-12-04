@@ -21,6 +21,8 @@ def anime_schedule_filters(
     args: AnimeScheduleArgs,
     request_user: User | None,
 ):
+    query = query.filter(Anime.deleted == False)  # noqa: E712
+
     if args.airing_season:
         season = args.airing_season[0]
         year = args.airing_season[1]
