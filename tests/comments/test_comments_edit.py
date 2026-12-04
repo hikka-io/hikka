@@ -20,8 +20,10 @@ async def test_comments_edit(
         client, get_test_token, "edit", "17", "Old text"
     )
 
+    comment_reference = response.json()["reference"]
+
     response = await request_comments_edit(
-        client, get_test_token, response.json()["reference"], "New text"
+        client, get_test_token, comment_reference, "New text"
     )
 
     # Check status
@@ -34,6 +36,14 @@ async def test_comments_edit(
     assert log.user == create_test_user
     assert log.data["old_text"] == "Old text"
     assert log.data["new_text"] == "New text"
+
+    # Bad characters are removed on edit like on write
+    response = await request_comments_edit(
+        client, get_test_token, comment_reference, "Newer⠀ text"
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["text"] == "Newer text"
 
 
 async def test_comments_edit_hidden(
@@ -71,12 +81,16 @@ async def test_comments_edit_empty_markdown(
         client, get_test_token, "edit", "17", "Old text"
     )
 
-    response = await request_comments_edit(
-        client, get_test_token, response.json()["reference"], "[empty]()"
-    )
+    comment_reference = response.json()["reference"]
 
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["code"] == "system:validation_error"
+    # Whitespace and invisible characters count as empty
+    for text in ["[empty]()", "\t", " \n ", " ", "​"]:
+        response = await request_comments_edit(
+            client, get_test_token, comment_reference, text
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "system:validation_error"
 
 
 async def test_comments_edit_count_limit(

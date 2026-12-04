@@ -115,12 +115,14 @@ async def test_comments_write_empty_markdown(
     create_test_user,
     get_test_token,
 ):
-    response = await request_comments_write(
-        client, get_test_token, "edit", "17", "[empty]()"
-    )
+    # Whitespace and invisible characters count as empty
+    for text in ["[empty]()", "\t", " \n ", " ", "​"]:
+        response = await request_comments_write(
+            client, get_test_token, "edit", "17", text
+        )
 
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert response.json()["code"] == "system:validation_error"
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "system:validation_error"
 
 
 async def test_comments_write_bad_permission(

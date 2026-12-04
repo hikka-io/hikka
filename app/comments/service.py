@@ -186,7 +186,6 @@ async def create_comment(
     comment_review: None | ReviewArgs = None,
     parent: Comment | None = None,
 ):
-    cleaned_text = utils.remove_bad_characters(text)
     comment_model = content_type_to_comment_class[content_type]
     now = utcnow()
 
@@ -194,7 +193,7 @@ async def create_comment(
         **{
             "content_type": content_type,
             "content_id": content.id,
-            "text": cleaned_text,
+            "text": text,
             "private": False,
             "author": author,
             "vote_score": 0,
@@ -649,7 +648,7 @@ async def edit_comment(
         "new_text": new_text,
     }
 
-    if review_before is not None and review_after is not None:
+    if review_before is not None or review_after is not None:
         log_data["review_before"] = review_before
         log_data["review_after"] = review_after
 

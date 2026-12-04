@@ -497,8 +497,12 @@ def is_empty_markdown(text):
     text = re.sub(r"\[.*?\]\((.*?)\)", r"\1", text)  # [text](link)
     text = re.sub(r":::spoiler(.*?):::", r"\1", text)  # :::spoiler content :::
 
-    # Then remove spaces
-    text = text.replace(" ", "")
+    # Then remove whitespace, control and invisible format characters
+    text = "".join(
+        char
+        for char in text
+        if unicodedata.category(char) not in ["Zs", "Zl", "Zp", "Cc", "Cf"]
+    )
 
     # Replace special (bad) characters
     text = remove_bad_characters(text)
