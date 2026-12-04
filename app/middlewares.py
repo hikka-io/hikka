@@ -5,6 +5,7 @@ from pyinstrument import Profiler
 from datetime import datetime
 from typing import Callable
 from pathlib import Path
+import secrets
 
 
 # https://blog.balthazar-rouberol.com/how-to-profile-a-fastapi-asynchronous-request
@@ -25,12 +26,19 @@ def register_profiling_middleware(app: FastAPI):
         with small improvements.
         """
 
+        profiling_secret = request.query_params.get("profiling_secret", "")
+
+        # Constant time comparison doesn't reveal how much of secret matched
+        secret_matches = bool(profiling_secret) and secrets.compare_digest(
+            profiling_secret.encode(),
+            str(settings.profiling.profiling_secret).encode(),
+        )
+
         if (
             settings.profiling.trigger == "all"
             or settings.profiling.trigger == "query"
             and request.query_params.get("profiling_flag", False)
-            and request.query_params.get("profiling_secret", None)
-            == settings.profiling.profiling_secret
+            and secret_matches
         ):
             with Profiler(interval=0.001, async_mode="enabled") as profiler:
                 response = await call_next(request)
