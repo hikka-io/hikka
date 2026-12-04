@@ -77,7 +77,11 @@ async def create_oauth(test_session, user_id):
 
 
 async def create_token(
-    test_session, email, token_secret, client: Client = None
+    test_session,
+    email,
+    token_secret,
+    client: Client = None,
+    scope: list = [],
 ):
     now = utcnow()
 
@@ -90,6 +94,7 @@ async def create_token(
             "created": now,
             "user": user,
             "client": client,
+            "scope": scope,
         }
     )
 

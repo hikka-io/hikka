@@ -1,7 +1,9 @@
 from app.common.service.ratelimit import is_rate_limited
+from app.dependencies import auth_token_required
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils import check_user_permissions
 from app.dependencies import auth_required
+from app.utils import check_token_scope
 from app.database import get_session
 from datetime import timedelta
 from app.errors import Abort
@@ -16,6 +18,7 @@ from app.service import (
 )
 
 from app.models import (
+    AuthToken,
     Person,
     Anime,
     Edit,
@@ -174,6 +177,7 @@ async def validate_edit_update_args(
     args: EditArgs,
     edit: Edit = Depends(validate_edit_update),
     author: User = Depends(auth_required()),
+    token: AuthToken = Depends(auth_token_required),
 ) -> EditArgs:
     """Validate update edit args"""
 
@@ -184,8 +188,9 @@ async def validate_edit_update_args(
     if len(args.after) == 0:
         raise Abort("edit", "empty-edit")
 
-    if args.auto and not check_user_permissions(
-        author, [constants.PERMISSION_EDIT_AUTO]
+    if args.auto and not (
+        check_user_permissions(author, [constants.PERMISSION_EDIT_AUTO])
+        and check_token_scope(token, [constants.SCOPE_ACCEPT_EDIT])
     ):
         raise Abort("permission", "denied")
 
@@ -196,13 +201,15 @@ async def validate_edit_create(
     content: Person | Anime | None = Depends(validate_content),
     args: EditArgs = Depends(validate_edit_create_args),
     author: User = Depends(auth_required()),
+    token: AuthToken = Depends(auth_token_required),
 ):
     args.after = utils.check_after(args.after, content)
     if len(args.after) == 0:
         raise Abort("edit", "empty-edit")
 
-    if args.auto and not check_user_permissions(
-        author, [constants.PERMISSION_EDIT_AUTO]
+    if args.auto and not (
+        check_user_permissions(author, [constants.PERMISSION_EDIT_AUTO])
+        and check_token_scope(token, [constants.SCOPE_ACCEPT_EDIT])
     ):
         raise Abort("permission", "denied")
 

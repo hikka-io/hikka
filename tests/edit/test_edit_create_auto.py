@@ -1,6 +1,7 @@
 from client_requests import request_create_edit
 from fastapi import status
 from app import constants
+import helpers
 
 
 async def test_edit_create_auto(
@@ -30,6 +31,47 @@ async def test_edit_create_auto(
     )
 
     # Check status and data
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["status"] == constants.EDIT_ACCEPTED
+
+    # Third-party app needs accept:edit scope to auto accept edits
+    thirdparty_client = await helpers.create_client(
+        test_session, create_test_user_moderator, "test-thirdparty-client"
+    )
+
+    edit = {
+        "description": "Brief description",
+        "after": {"title_en": "Bocchi the Rock"},
+        "auto": True,
+    }
+
+    token = await helpers.create_token(
+        test_session,
+        create_test_user_moderator.email,
+        "thirdparty-create-token",
+        thirdparty_client,
+        [constants.SCOPE_CREATE_EDIT],
+    )
+
+    response = await request_create_edit(
+        client, token.secret, "anime", "bocchi-the-rock-9e172d", edit
+    )
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.json()["code"] == "permission:denied"
+
+    token = await helpers.create_token(
+        test_session,
+        create_test_user_moderator.email,
+        "thirdparty-create-accept-token",
+        thirdparty_client,
+        [constants.SCOPE_CREATE_EDIT, constants.SCOPE_ACCEPT_EDIT],
+    )
+
+    response = await request_create_edit(
+        client, token.secret, "anime", "bocchi-the-rock-9e172d", edit
+    )
+
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["status"] == constants.EDIT_ACCEPTED
 

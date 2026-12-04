@@ -6,6 +6,7 @@ from sqlalchemy import select
 from fastapi import status
 from app import constants
 import asyncio
+import helpers
 
 
 async def test_edit_update_auto(
@@ -46,6 +47,56 @@ async def test_edit_update_auto(
             "auto": True,
         },
     )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["status"] == constants.EDIT_ACCEPTED
+
+    # Third-party app needs accept:edit scope to auto accept edits
+    response = await request_create_edit(
+        client,
+        get_test_token,
+        "anime",
+        "bocchi-the-rock-9e172d",
+        {
+            "description": "Brief description",
+            "after": {"title_en": "Bocchi the Rock"},
+        },
+    )
+
+    edit_id = response.json()["edit_id"]
+
+    thirdparty_client = await helpers.create_client(
+        test_session, create_test_user_moderator, "test-thirdparty-client"
+    )
+
+    edit = {
+        "description": "Brief description 2",
+        "after": {"title_en": "Bocchi the Rock"},
+        "auto": True,
+    }
+
+    token = await helpers.create_token(
+        test_session,
+        create_test_user_moderator.email,
+        "thirdparty-update-token",
+        thirdparty_client,
+        [constants.SCOPE_UPDATE_EDIT],
+    )
+
+    response = await request_update_edit(client, token.secret, edit_id, edit)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.json()["code"] == "permission:denied"
+
+    token = await helpers.create_token(
+        test_session,
+        create_test_user_moderator.email,
+        "thirdparty-update-accept-token",
+        thirdparty_client,
+        [constants.SCOPE_UPDATE_EDIT, constants.SCOPE_ACCEPT_EDIT],
+    )
+
+    response = await request_update_edit(client, token.secret, edit_id, edit)
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["status"] == constants.EDIT_ACCEPTED
