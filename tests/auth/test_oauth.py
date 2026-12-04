@@ -1,9 +1,12 @@
 from app.utils import is_valid_username
+from unittest.mock import patch, Mock
 from sqlalchemy import select, desc
 from app.models import Log, User
 from fastapi import status
 from app import constants
+import aiohttp
 import helpers
+import json
 
 from client_requests import (
     request_oauth_post,
@@ -51,6 +54,31 @@ async def test_signup_invalid_code(client, mock_oauth_invalid_data):
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "auth:invalid_code"
+
+    # Google failures are refused instead of crashing
+    errors = [
+        TimeoutError(),
+        aiohttp.ServerDisconnectedError(),
+        aiohttp.ContentTypeError(Mock(), ()),
+        json.JSONDecodeError("Expecting value", "", 0),
+    ]
+
+    for error in errors:
+        with patch("aiohttp.ClientSession.post", side_effect=error):
+            response = await request_oauth_post(client, "google", "code")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "auth:invalid_code"
+
+        # Token request works but user data request fails
+        with (
+            patch("app.auth.oauth.request_access_token", return_value="token"),
+            patch("aiohttp.ClientSession.get", side_effect=error),
+        ):
+            response = await request_oauth_post(client, "google", "code")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "auth:invalid_code"
 
 
 async def test_signup_absent_code(client, mock_oauth_invalid_data):

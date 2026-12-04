@@ -31,9 +31,10 @@ async def request_access_token(
 
     # Unquote url encoded string (just in case)
     code = unquote(code)
+    timeout = aiohttp.ClientTimeout(total=10)
 
     try:
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
                 access_token_url,
                 data={
@@ -52,7 +53,7 @@ async def request_access_token(
 
                 return data["access_token"]
 
-    except aiohttp.ClientError:
+    except (aiohttp.ClientError, TimeoutError, ValueError):
         return None
 
 
@@ -61,15 +62,17 @@ async def request_user_data(
 ) -> dict | None:
     """Request user data from oauth provider service"""
 
+    timeout = aiohttp.ClientTimeout(total=10)
+
     try:
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get(
                 user_info_url,
                 headers={"Authorization": f"Bearer {access_token}"},
             ) as result:
                 return await result.json()
 
-    except aiohttp.ClientError:
+    except (aiohttp.ClientError, TimeoutError, ValueError):
         return None
 
 

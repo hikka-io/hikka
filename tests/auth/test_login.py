@@ -1,8 +1,11 @@
 from client_requests import request_login
+from unittest.mock import patch, Mock
 from sqlalchemy import select, desc
 from app.models import Log
 from fastapi import status
 from app import constants
+import aiohttp
+import json
 
 
 async def test_login(client, create_test_user, test_session):
@@ -31,3 +34,20 @@ async def test_login_bad_captcha(client, create_test_user):
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     assert response.json()["code"] == "captcha:invalid"
+
+    # Captcha service failures are refused instead of crashing
+    errors = [
+        TimeoutError(),
+        aiohttp.ServerDisconnectedError(),
+        aiohttp.ContentTypeError(Mock(), ()),
+        json.JSONDecodeError("Expecting value", "", 0),
+    ]
+
+    for error in errors:
+        with patch("aiohttp.ClientSession.post", side_effect=error):
+            response = await request_login(
+                client, "user@mail.com", "password", "bad_captcha"
+            )
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["code"] == "captcha:invalid"

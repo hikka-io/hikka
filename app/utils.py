@@ -389,16 +389,18 @@ def get_airing_seasons(start_date: datetime, end_date: datetime | None):
 
 # Function to check captcha
 async def check_cloudflare_captcha(response, secret):
+    timeout = aiohttp.ClientTimeout(total=10)
+
     try:
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
                 "https://challenges.cloudflare.com/turnstile/v0/siteverify",
                 data={"response": response, "secret": secret},
             ) as result:
                 data = await result.json()
-                return data["success"]
+                return data.get("success", False)
 
-    except aiohttp.ClientConnectorError:
+    except (aiohttp.ClientError, TimeoutError, ValueError):
         return False
 
 
