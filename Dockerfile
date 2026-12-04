@@ -6,22 +6,19 @@ ENV VIRTUAL_ENV=/project/.venv \
 
 FROM base as builder
 
-ENV POETRY_NO_INTERACTION=1 \
-    POETRY_VIRTUALENVS_IN_PROJECT=1 \
-    POETRY_VIRTUALENVS_CREATE=1 \
-    POETRY_CACHE_DIR=/tmp/poetry_cache \
-    PIP_ROOT_USER_ACTION=ignore
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
+
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
 RUN apk add gcc python3-dev musl-dev linux-headers
 
-RUN pip install poetry==2.1.3
-
 WORKDIR /project
 
-COPY pyproject.toml poetry.lock ./
-RUN touch README.md
+COPY pyproject.toml uv.lock ./
 
-RUN poetry install --no-root && rm -rf $POETRY_CACHE_DIR
+RUN uv sync --locked --no-dev
 
 
 

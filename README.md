@@ -29,11 +29,11 @@ In order to get Hikka up and running on your local machine you must follow the f
    ```
 2. Then choose one of the following installation methods:
 
-[Option A — poetry (manual setup)](#option-a--poetry-manual-setup)
+[Option A — uv (manual setup)](#option-a--uv-manual-setup)
 
 **Prerequisites**
 
-This guide assumes you already have PostgreSQL installed and database named `hikka` created. For development you would also need [Poetry](https://python-poetry.org).
+This guide assumes you already have PostgreSQL installed and database named `hikka` created. For development you would also need [uv](https://docs.astral.sh/uv/).
 
 Optionally you also need to install Meilisearch [1.4.2](https://github.com/meilisearch/meilisearch/releases/tag/v1.4.2) to work with search. Please note this exact version must be installed because newer versions most likely contain API breaking changes.
 
@@ -45,17 +45,16 @@ Install [devenv](https://devenv.sh/getting-started/) before proceeding.
 
 ---
 
-#### Option A — poetry (manual setup)
+#### Option A — uv (manual setup)
 
-1. Create virtual environment and install dependencies using Poetry:
+1. Create virtual environment and install dependencies using uv:
    ```sh
-   poetry shell
-   poetry install
+   uv sync
    ```
 2. Create `alembic.ini` and `settings.toml` files in project root directory, example configs can be found in [docs/](docs/). Make sure to update database endpoint since this is crucial for moving forward. We also suggest creating empty database for runnign tests and specifying it in `settings.toml` testing section.
 3. Update database to latest migration:
    ```sh
-   alembic upgrade head
+   uv run alembic upgrade head
    ```
 4. Enable ltree extension in PostgreSQL by running (we need it for comments logic):
    ```sql
@@ -63,12 +62,12 @@ Install [devenv](https://devenv.sh/getting-started/) before proceeding.
    ```
 5. Now let's run tests to make sure everything is setup properly:
    ```sh
-   pytest
+   uv run pytest
    ```
    Add `-n auto` to run them in parallel, each worker creates its own test database.
 6. If tests from previous step completed without any issues - congrats, now you can launch Hikka backend locally:
    ```sh
-   uvicorn run:app --reload --port=8888
+   uv run uvicorn run:app --reload --port=8888
    ```
 
 ---
