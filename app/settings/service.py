@@ -149,7 +149,7 @@ async def set_email(session: AsyncSession, user: User, email: str):
 async def set_password(session: AsyncSession, user: User, password: str):
     """Changed password"""
 
-    user.password_hash = hashpwd(password)
+    user.password_hash = await hashpwd(password)
 
     await create_log(session, constants.LOG_SETTINGS_PASSWORD, user)
 

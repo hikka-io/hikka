@@ -100,7 +100,7 @@ async def validate_login(
 
     # Check password hash
     # TODO: add failed login attempts here
-    if not checkpwd(login.password, user.password_hash):
+    if not await checkpwd(login.password, user.password_hash):
         raise Abort("auth", "invalid-password")
 
     return user

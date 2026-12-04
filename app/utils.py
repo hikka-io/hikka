@@ -124,14 +124,26 @@ def resolve_scope_groups(scopes: list[str]) -> list[str]:
 
 
 # Get bcrypt hash of password
-def hashpwd(password: str) -> str:
-    return bcrypt.hashpw(str.encode(password), bcrypt.gensalt()).decode()
+async def hashpwd(password: str) -> str:
+    # bcrypt reads only first 72 bytes
+    password_bytes = password.encode()[:72]
+
+    password_hash = await asyncio.to_thread(
+        bcrypt.hashpw, password_bytes, bcrypt.gensalt()
+    )
+
+    return password_hash.decode()
 
 
 # Check bcrypt password hash
-def checkpwd(password: str, bcrypt_hash: str | None) -> bool:
+async def checkpwd(password: str, bcrypt_hash: str | None) -> bool:
     if bcrypt_hash:
-        return bcrypt.checkpw(str.encode(password), str.encode(bcrypt_hash))
+        # bcrypt reads only first 72 bytes
+        password_bytes = password.encode()[:72]
+
+        return await asyncio.to_thread(
+            bcrypt.checkpw, password_bytes, bcrypt_hash.encode()
+        )
 
     return False
 

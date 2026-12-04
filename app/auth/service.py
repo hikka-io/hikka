@@ -129,7 +129,7 @@ async def update_oauth_timestamp(session: AsyncSession, oauth: UserOAuth):
 
 
 async def create_user(session: AsyncSession, signup: SignupArgs) -> User:
-    password_hash = hashpwd(signup.password)
+    password_hash = await hashpwd(signup.password)
     activation_token = new_token()
     now = utcnow()
 
@@ -221,7 +221,7 @@ async def activate_user(session: AsyncSession, user: User) -> User:
 
 async def change_password(session: AsyncSession, user: User, new_password: str):
     # Set new password and delete reset token
-    user.password_hash = hashpwd(new_password)
+    user.password_hash = await hashpwd(new_password)
     user.password_reset_expire = None
     user.password_reset_token = None
 

@@ -2,6 +2,7 @@ from app.common.auth.service import normalize_email
 from datetime import datetime
 from app import constants
 from app import utils
+import secrets
 
 
 async def test_empty_markdown():
@@ -36,13 +37,22 @@ def test_token():
     assert len(utils.new_token()) == 43
 
 
-def test_password():
+async def test_password():
     password = "password"
-    password_hash = utils.hashpwd(password)
+    password_hash = await utils.hashpwd(password)
 
     assert len(password_hash) == 60
-    assert utils.checkpwd(password, password_hash) is True
-    assert utils.checkpwd("bad_password", password_hash) is False
+    assert await utils.checkpwd(password, password_hash) is True
+    assert await utils.checkpwd("bad_password", password_hash) is False
+    assert await utils.checkpwd(password, None) is False
+
+    # Only first 72 bytes count
+    long_password = secrets.token_hex(36)
+    password_hash = await utils.hashpwd(long_password + "original")
+
+    assert await utils.checkpwd(long_password + "original", password_hash)
+    assert await utils.checkpwd(long_password + "different", password_hash)
+    assert not await utils.checkpwd("x" + long_password[1:], password_hash)
 
 
 def test_slugify():
