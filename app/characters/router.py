@@ -60,7 +60,9 @@ async def search_characters(
 async def character_anime(
     session: AsyncSession = Depends(get_session),
     character: Character = Depends(get_character),
-    request_user: User | None = Depends(auth_required(optional=True)),
+    request_user: User | None = Depends(
+        auth_required(optional=True, scope=[constants.SCOPE_READ_WATCHLIST])
+    ),
     page: int = Depends(get_page),
     size: int = Depends(get_size),
 ):

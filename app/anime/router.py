@@ -170,7 +170,9 @@ async def anime_episodes(
 )
 async def anime_recommendations(
     session: AsyncSession = Depends(get_session),
-    request_user: User | None = Depends(auth_required(optional=True)),
+    request_user: User | None = Depends(
+        auth_required(optional=True, scope=[constants.SCOPE_READ_WATCHLIST])
+    ),
     anime: Anime = Depends(get_anime_info),
     page: int = Depends(get_page),
     size: int = Depends(get_size),
@@ -194,7 +196,9 @@ async def anime_recommendations(
 )
 async def anime_franchise(
     session: AsyncSession = Depends(get_session),
-    request_user: User | None = Depends(auth_required(optional=True)),
+    request_user: User | None = Depends(
+        auth_required(optional=True, scope=[constants.SCOPE_READ_WATCHLIST])
+    ),
     anime: Anime = Depends(validate_franchise),
     page: int = Depends(get_page),
     size: int = Depends(get_size),

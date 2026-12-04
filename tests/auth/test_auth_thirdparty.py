@@ -6,8 +6,11 @@ from app import constants
 from tests.client_requests import (
     request_settings_ignored_notifications,
     request_settings_customization,
+    request_anime_recommendations,
+    request_settings_delete_image,
     request_digest_privacy_info,
     request_auth_token_request,
+    request_activation_resend,
     request_auth_token_info,
     request_digest_privacy,
     request_favourite_add,
@@ -16,10 +19,12 @@ from tests.client_requests import (
     request_anime_search,
     request_follow_check,
     request_watch_delete,
+    request_read_delete,
     request_auth_token,
     request_watch_add,
     request_read_add,
     request_watch,
+    request_read,
 )
 
 
@@ -271,11 +276,22 @@ async def test_thirdparty_catalog_list_status(
     client,
     test_token,
     aggregator_anime,
+    aggregator_anime_info,
     aggregator_manga,
     aggregator_manga_info,
 ):
     response = await request_watch_add(
         client, "bocchi-the-rock-9e172d", test_token, {"status": "watching"}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    # First recommendation for Shingeki no Kyojin
+    response = await request_watch_add(
+        client,
+        "fullmetal-alchemist-brotherhood-fc524a",
+        test_token,
+        {"status": "planned"},
     )
 
     assert response.status_code == status.HTTP_200_OK
@@ -301,6 +317,13 @@ async def test_thirdparty_catalog_list_status(
     assert response.status_code == status.HTTP_200_OK
     assert catalog_entry(response, "berserk-fb9fbd")["read"] == []
 
+    response = await request_anime_recommendations(
+        client, "shingeki-no-kyojin-0cf69a", token
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["list"][0]["watch"] == []
+
     # With list scopes user's own statuses are shown
     token = await get_thirdparty_token(
         client,
@@ -320,3 +343,90 @@ async def test_thirdparty_catalog_list_status(
 
     read = catalog_entry(response, "berserk-fb9fbd")["read"]
     assert read[0]["status"] == "reading"
+
+    response = await request_anime_recommendations(
+        client, "shingeki-no-kyojin-0cf69a", token
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["list"][0]["watch"][0]["status"] == "planned"
+
+
+async def test_thirdparty_scope_checks(
+    client, test_token, aggregator_manga, aggregator_manga_info
+):
+    response = await request_read_add(
+        client, "manga", "berserk-fb9fbd", test_token, {"status": "reading"}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    client_info = await create_thirdparty_client(client, test_token)
+
+    token = await get_thirdparty_token(
+        client, test_token, client_info, [constants.SCOPE_READ_USER_DETAILS]
+    )
+
+    # Activation emails are first-party only
+    response = await request_activation_resend(client, token)
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.json()["code"] == "permission:denied"
+
+    # Own schedule without watch list scope is refused instead of ignored
+    response = await client.post(
+        "/schedule/anime", json={"only_watch": True}, headers={"Auth": token}
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "schedule:watch_no_user"
+
+    # Read following needs follow scope like watch following
+    response = await client.get(
+        "/read/manga/berserk-fb9fbd/following", headers={"Auth": token}
+    )
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    follow_token = await get_thirdparty_token(
+        client, test_token, client_info, [constants.SCOPE_READ_FOLLOW]
+    )
+
+    response = await client.get(
+        "/read/manga/berserk-fb9fbd/following", headers={"Auth": follow_token}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    # Reading entry needs read scope while deleting needs only update one
+    update_token = await get_thirdparty_token(
+        client, test_token, client_info, [constants.SCOPE_UPDATE_READLIST]
+    )
+
+    response = await request_read(
+        client, "manga", "berserk-fb9fbd", update_token
+    )
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    response = await request_read_delete(
+        client, "manga", "berserk-fb9fbd", update_token
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    # Image delete needs only the scope of that image type
+    image_token = await get_thirdparty_token(
+        client, test_token, client_info, [constants.SCOPE_DELETE_USER_IMAGE]
+    )
+
+    response = await request_settings_delete_image(
+        client, image_token, "avatar"
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    response = await request_settings_delete_image(client, image_token, "cover")
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert response.json()["code"] == "permission:denied"

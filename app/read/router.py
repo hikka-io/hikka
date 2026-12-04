@@ -42,7 +42,13 @@ from .dependencies import (
 router = APIRouter(prefix="/read", tags=["Read"])
 
 
-@router.get("/{content_type}/{slug}", response_model=ReadResponse)
+@router.get(
+    "/{content_type}/{slug}",
+    response_model=ReadResponse,
+    dependencies=[
+        Depends(auth_required(scope=[constants.SCOPE_READ_READLIST]))
+    ],
+)
 async def read_get(read: Read = Depends(verify_read)):
     return read
 
@@ -86,9 +92,7 @@ async def get_read_following(
     content_type: ReadContentTypeEnum,
     session: AsyncSession = Depends(get_session),
     content: Manga | Novel = Depends(verify_read_content),
-    user: User = Depends(
-        auth_required(scope=[constants.SCOPE_READ_USER_DETAILS])
-    ),
+    user: User = Depends(auth_required(scope=[constants.SCOPE_READ_FOLLOW])),
     page: int = Depends(get_page),
     size: int = Depends(get_size),
 ):

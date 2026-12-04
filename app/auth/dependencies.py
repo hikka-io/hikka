@@ -182,7 +182,7 @@ async def validate_activation(
 
 
 async def validate_activation_resend(
-    user: User = Depends(auth_required()),
+    user: User = Depends(auth_required(forbid_thirdparty=True)),
 ) -> User:
     # Make sure user not yet activated
     if user.email_confirmed:

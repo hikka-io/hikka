@@ -34,6 +34,7 @@ from .schemas import (
 
 from .dependencies import (
     validate_set_username,
+    validate_delete_image,
     validate_set_email,
 )
 
@@ -254,14 +255,7 @@ async def get_ignored_notifications(
 async def delete_user_image(
     image_type: ImageTypeEnum,
     session: AsyncSession = Depends(get_session),
-    user: User = Depends(
-        auth_required(
-            scope=[
-                constants.SCOPE_DELETE_USER_IMAGE,
-                constants.SCOPE_DELETE_USER_COVER,
-            ]
-        )
-    ),
+    user: User = Depends(validate_delete_image),
 ):
     return await service.delete_user_image(session, user, image_type)
 
