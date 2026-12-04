@@ -128,7 +128,18 @@ class YearsSeasonsMixin:
         y2 = extract_year(second)
 
         if isinstance(y1, int) and isinstance(y2, int) and y1 > y2:
-            raise ValueError("The first year must be ≤ the second year.")
+            raise ValueError(
+                "The first year must be less than or equal to the second year."
+            )
+
+        if (
+            isinstance(first, tuple)
+            and isinstance(second, tuple)
+            and not utils.enumerate_seasons(first, second)
+        ):
+            raise ValueError(
+                "The first season must be less than or equal to the second season."
+            )
 
         return years
 

@@ -23,6 +23,12 @@ async def test_manga_list(
     # Check last manga slug
     assert response.json()["list"][3]["slug"] == "the-horizon-f9ebc0"
 
+    # Upper bound of 0 leaves only unscored titles
+    response = await request_manga_search(client, {"score": [0, 0]})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["pagination"]["total"] == 0
+
 
 async def test_manga_list_extra_fields(
     client,

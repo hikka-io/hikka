@@ -37,6 +37,14 @@ async def test_anime_filter_years_complex(
         "(season IN [fall]) OR airing_seasons IN [winter_2011, spring_2011]"
     ]
 
+    # Reversed seasons within one year match nothing
+    response = await request_anime_search(
+        client, {"years": [["fall", 2011], ["winter", 2011]]}
+    )
+
+    assert response.json()["code"] == "system:validation_error"
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
     # Season ranges are bound by the same years limit
     response = await request_anime_search(
         client, {"years": [["winter", 1900], ["fall", 1_000_000_000_000]]}

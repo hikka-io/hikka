@@ -34,14 +34,14 @@ def build_read_content_filters_ms(
     if search.score[0] and search.score[0] > 0:
         score.append([f"score>={search.score[0]}"])
 
-    if search.score[1]:
+    if search.score[1] is not None:
         score.append([f"score<={search.score[1]}"])
 
     # Native score filters
     if search.native_score[0] and search.native_score[0] > 0:
         score.append([f"native_score>={search.native_score[0]}"])
 
-    if search.native_score[1]:
+    if search.native_score[1] is not None:
         score.append([f"native_score<={search.native_score[1]}"])
 
     if search.only_translated:

@@ -579,10 +579,10 @@ def check_score_range(scores):
     if all(score is not None for score in scores) and scores[0] > scores[1]:
         raise ValueError("The first score must be less than the second score.")
 
-    if scores[0] and scores[0] < 0:
+    if any(score is not None and score < 0 for score in scores):
         raise ValueError("Score can't be less than 0.")
 
-    if scores[1] and scores[1] > 10:
+    if any(score is not None and score > 10 for score in scores):
         raise ValueError("Score can't be more than 10.")
 
     return scores
