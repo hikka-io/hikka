@@ -1,3 +1,4 @@
+from client_requests import request_add_collection_content
 from client_requests import request_create_collection
 from client_requests import request_update_collection
 from sqlalchemy import select, desc
@@ -86,3 +87,64 @@ async def test_collections_update_admin(
     log = await test_session.scalar(select(Log).order_by(desc(Log.created)))
     assert log.log_type == constants.LOG_COLLECTION_UPDATE
     assert log.user == create_test_user_admin
+
+    # Entry added into an earlier group is stored after the shifted ones
+    response = await request_add_collection_content(
+        client,
+        collection_reference,
+        get_dummy_token,
+        "kimi-no-na-wa-945779",
+        {"label": "Good"},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    update_args = {
+        "title": "Test collection 3",
+        "tags": ["comedy", "romance"],
+        "content_type": "anime",
+        "description": "Description 2",
+        "labels_order": ["Good", "Great"],
+        "visibility": constants.COLLECTION_UNLISTED,
+        "spoiler": True,
+        "nsfw": True,
+        "content": [
+            {
+                "slug": "fullmetal-alchemist-brotherhood-fc524a",
+                "comment": None,
+                "label": "Good",
+                "order": 1,
+            },
+            {
+                "slug": "kimi-no-na-wa-945779",
+                "comment": None,
+                "label": "Good",
+                "order": 2,
+            },
+            {
+                "slug": "bocchi-the-rock-9e172d",
+                "comment": "Author comment",
+                "label": "Great",
+                "order": 3,
+            },
+        ],
+    }
+
+    # Same content in its order isn't a content change
+    response = await request_update_collection(
+        client, collection_reference, get_test_token, update_args
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    response = await request_update_collection(
+        client,
+        collection_reference,
+        get_dummy_token,
+        {**update_args, "title": "Test collection 4"},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    log = await test_session.scalar(select(Log).order_by(desc(Log.created)))
+    assert log.data["updated_collection"] == {"title": "Test collection 4"}

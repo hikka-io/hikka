@@ -97,7 +97,7 @@ async def build_collection_content(
                 "order": content.order,
             }
         )
-        for content in args.content
+        for content in sorted(args.content, key=lambda content: content.order)
     ]
 
 
@@ -363,9 +363,9 @@ async def update_collection(
 
     if len(args.content) > 0:
         collection_content_old = await session.scalars(
-            select(CollectionContent).filter(
-                CollectionContent.collection == collection
-            )
+            select(CollectionContent)
+            .filter(CollectionContent.collection == collection)
+            .order_by(CollectionContent.order)
         )
 
         collection_content = await build_collection_content(
@@ -469,9 +469,9 @@ async def content_compare(
     session: AsyncSession, collection: Collection, args: CollectionArgs
 ):
     collection_content = await session.scalars(
-        select(CollectionContent).filter(
-            CollectionContent.collection == collection
-        )
+        select(CollectionContent)
+        .filter(CollectionContent.collection == collection)
+        .order_by(CollectionContent.order)
     )
 
     collection_compare = [
@@ -491,7 +491,7 @@ async def content_compare(
             "label": content.label,
             "order": content.order,
         }
-        for content in args.content
+        for content in sorted(args.content, key=lambda content: content.order)
     ]
 
     return collection_compare == args_compare
