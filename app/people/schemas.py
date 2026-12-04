@@ -13,6 +13,7 @@ from app.schemas import (
 # Responses
 class PersonCountResponse(PersonResponse, CustomModel):
     characters_count: int
+    favourites_count: int
     comments_count: int
     anime_count: int
     manga_count: int

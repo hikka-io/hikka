@@ -11,6 +11,7 @@ from ..base import Base
 
 from ..mixins import (
     NeedsSearchUpdateMixin,
+    FavouriteContentMixin,
     CommentContentMixin,
     FavoritesMixin,
     SynonymsMixin,
@@ -28,6 +29,7 @@ class Person(
     SynonymsMixin,
     FavoritesMixin,
     CommentContentMixin,
+    FavouriteContentMixin,
     NeedsSearchUpdateMixin,
 ):
     __tablename__ = "service_content_people"

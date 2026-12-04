@@ -41,6 +41,7 @@ class NovelInfoResponse(CustomModel):
     title_ua: str | None
     updated: datetime_pd
     synonyms: list[str]
+    favourites_count: int
     comments_count: int
     has_franchise: bool
     translated_ua: bool

@@ -44,6 +44,7 @@ class MangaInfoResponse(CustomModel):
     title_en: str | None
     title_ua: str | None
     synonyms: list[str]
+    favourites_count: int
     comments_count: int
     has_franchise: bool
     translated_ua: bool

@@ -9,6 +9,7 @@ from datetime import datetime
 from ..base import Base
 
 from ..mixins import (
+    FavouriteContentMixin,
     CommentContentMixin,
     MyScoreMixin,
     CreatedMixin,
@@ -23,6 +24,7 @@ class Collection(
     UpdatedMixin,
     DeletedMixin,
     CommentContentMixin,
+    FavouriteContentMixin,
     Base,
 ):
     __tablename__ = "service_collections"

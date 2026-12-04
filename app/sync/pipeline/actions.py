@@ -1,6 +1,7 @@
 from app.sync.reviews import refresh_review_scores, update_review_score
 from app.sync.ranking.collections import queue_collection_ranking
 from app.sync.digests.user_stats import queue_user_stats
+from app.sync.favourites import update_favourites_count
 from app.sync.digests.activity import queue_activity
 from app.sync.export import queue_export
 from app.database import sessionmanager
@@ -87,12 +88,14 @@ actions = {
     ],
     constants.LOG_FAVOURITE: [
         generate_favourite,
+        update_favourites_count,
         queue_collection_ranking,
         queue_user_stats,
         queue_activity,
     ],
     constants.LOG_FAVOURITE_REMOVE: [
         generate_favourite_delete,
+        update_favourites_count,
         queue_collection_ranking,
         queue_user_stats,
     ],

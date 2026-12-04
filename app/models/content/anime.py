@@ -13,6 +13,7 @@ from ..base import Base
 
 from ..mixins import (
     NeedsSearchUpdateMixin,
+    FavouriteContentMixin,
     CommentContentMixin,
     IgnoredFieldsMixin,
     ReviewStatsMixin,
@@ -36,6 +37,7 @@ class Anime(
     ReviewStatsMixin,
     IgnoredFieldsMixin,
     CommentContentMixin,
+    FavouriteContentMixin,
     NeedsSearchUpdateMixin,
 ):
     __tablename__ = "service_content_anime"

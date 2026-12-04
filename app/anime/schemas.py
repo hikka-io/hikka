@@ -115,6 +115,7 @@ class AnimeInfoResponse(CustomModel):
     start_date: datetime_pd | None = Field(examples=[1686088809])
     end_date: datetime_pd | None = Field(examples=[1686088809])
     review_stats: ReviewStatsResponse
+    favourites_count: int
     comments_count: int
 
     episodes_released: int | None = Field(examples=[10])

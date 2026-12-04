@@ -74,6 +74,10 @@ class CommentContentMixin:
     comments_count: Mapped[int] = mapped_column(default=0)
 
 
+class FavouriteContentMixin:
+    favourites_count: Mapped[int] = mapped_column(default=0)
+
+
 # Review counts by recommendation, see ReviewRecommended literal
 class ReviewStatsMixin:
     review_stats: Mapped[dict] = mapped_column(JSONB, default=dict)

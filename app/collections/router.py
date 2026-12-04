@@ -20,6 +20,7 @@ from .schemas import (
     UserCollectionsListResponse,
     CollectionContentAddArgs,
     CollectionsListResponse,
+    CollectionInfoResponse,
     UserCollectionResponse,
     CollectionsListArgs,
     CollectionResponse,
@@ -144,7 +145,7 @@ async def delete_collection(
     return {"success": True}
 
 
-@router.get("/{reference}", response_model=CollectionResponse)
+@router.get("/{reference}", response_model=CollectionInfoResponse)
 async def get_collection(
     collection: Collection = Depends(validate_collection),
     session: AsyncSession = Depends(get_session),

@@ -15,6 +15,7 @@ from ..base import Base
 
 from ..mixins import (
     NeedsSearchUpdateMixin,
+    FavouriteContentMixin,
     CommentContentMixin,
     IgnoredFieldsMixin,
     ReviewStatsMixin,
@@ -38,6 +39,7 @@ class Manga(
     ReviewStatsMixin,
     IgnoredFieldsMixin,
     CommentContentMixin,
+    FavouriteContentMixin,
     NeedsSearchUpdateMixin,
 ):
     __tablename__ = "service_content_manga"

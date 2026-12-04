@@ -91,6 +91,10 @@ class CollectionsListResponse(CustomModel):
     list: list[CollectionResponse]
 
 
+class CollectionInfoResponse(CollectionResponse):
+    favourites_count: int
+
+
 class UserCollectionResponse(CustomModel):
     content_type: CollectionContentTypeEnum
     visibility: CollectionVisibilityEnum

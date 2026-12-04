@@ -17,6 +17,7 @@ class CharacterFullResponse(CharacterResponse):
 
 
 class CharacterCountResponse(CharacterFullResponse, CustomModel):
+    favourites_count: int
     comments_count: int
     voices_count: int
     anime_count: int
