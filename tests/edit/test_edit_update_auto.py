@@ -75,7 +75,7 @@ async def test_edit_update_auto(
         "auto": True,
     }
 
-    token = await helpers.create_token(
+    await helpers.create_token(
         test_session,
         create_test_user_moderator.email,
         "thirdparty-update-token",
@@ -83,12 +83,14 @@ async def test_edit_update_auto(
         [constants.SCOPE_UPDATE_EDIT],
     )
 
-    response = await request_update_edit(client, token.secret, edit_id, edit)
+    response = await request_update_edit(
+        client, "thirdparty-update-token", edit_id, edit
+    )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert response.json()["code"] == "permission:denied"
 
-    token = await helpers.create_token(
+    await helpers.create_token(
         test_session,
         create_test_user_moderator.email,
         "thirdparty-update-accept-token",
@@ -96,7 +98,9 @@ async def test_edit_update_auto(
         [constants.SCOPE_UPDATE_EDIT, constants.SCOPE_ACCEPT_EDIT],
     )
 
-    response = await request_update_edit(client, token.secret, edit_id, edit)
+    response = await request_update_edit(
+        client, "thirdparty-update-accept-token", edit_id, edit
+    )
 
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["status"] == constants.EDIT_ACCEPTED

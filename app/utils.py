@@ -14,6 +14,7 @@ from app.models import User
 from app import constants
 from uuid import UUID
 import unicodedata
+import hashlib
 import aiohttp
 import asyncio
 import secrets
@@ -152,6 +153,10 @@ def new_token():
     """Genereate new random token"""
 
     return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 @lru_cache()

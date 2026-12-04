@@ -35,7 +35,7 @@ async def test_client_verify(
         test_session, admin_user, "test-thirdparty-client"
     )
 
-    thirdparty_token = await helpers.create_token(
+    await helpers.create_token(
         test_session,
         admin_user.email,
         "thirdparty-admin-token",
@@ -44,7 +44,7 @@ async def test_client_verify(
     )
 
     response = await request_client_verify(
-        client, thirdparty_token.secret, client_reference
+        client, "thirdparty-admin-token", client_reference
     )
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert response.json()["code"] == "permission:denied"

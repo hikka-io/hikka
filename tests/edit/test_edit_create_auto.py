@@ -45,7 +45,7 @@ async def test_edit_create_auto(
         "auto": True,
     }
 
-    token = await helpers.create_token(
+    await helpers.create_token(
         test_session,
         create_test_user_moderator.email,
         "thirdparty-create-token",
@@ -54,13 +54,17 @@ async def test_edit_create_auto(
     )
 
     response = await request_create_edit(
-        client, token.secret, "anime", "bocchi-the-rock-9e172d", edit
+        client,
+        "thirdparty-create-token",
+        "anime",
+        "bocchi-the-rock-9e172d",
+        edit,
     )
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert response.json()["code"] == "permission:denied"
 
-    token = await helpers.create_token(
+    await helpers.create_token(
         test_session,
         create_test_user_moderator.email,
         "thirdparty-create-accept-token",
@@ -69,7 +73,11 @@ async def test_edit_create_auto(
     )
 
     response = await request_create_edit(
-        client, token.secret, "anime", "bocchi-the-rock-9e172d", edit
+        client,
+        "thirdparty-create-accept-token",
+        "anime",
+        "bocchi-the-rock-9e172d",
+        edit,
     )
 
     assert response.status_code == status.HTTP_200_OK

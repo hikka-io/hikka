@@ -206,20 +206,18 @@ async def admin_user(test_session):
 
 @pytest.fixture
 async def moderator_token(test_session, moderator_user):
-    return (
-        await helpers.create_token(
-            test_session, moderator_user.email, "moderator-token"
-        )
-    ).secret
+    await helpers.create_token(
+        test_session, moderator_user.email, "moderator-token"
+    )
+
+    return "moderator-token"
 
 
 @pytest.fixture
 async def admin_token(test_session, admin_user):
-    return (
-        await helpers.create_token(
-            test_session, admin_user.email, "admin-token"
-        )
-    ).secret
+    await helpers.create_token(test_session, admin_user.email, "admin-token")
+
+    return "admin-token"
 
 
 @pytest.fixture
@@ -268,20 +266,18 @@ async def create_test_user_with_oauth(test_session):
 
 @pytest.fixture
 async def test_token(test_user, test_session):
-    token = await helpers.create_token(
-        test_session, test_user.email, "SECRET_TOKEN"
-    )
+    await helpers.create_token(test_session, test_user.email, "SECRET_TOKEN")
 
-    return token.secret
+    return "SECRET_TOKEN"
 
 
 @pytest.fixture
 async def token_admin(user_admin, test_session):
-    return (
-        await helpers.create_token(
-            test_session, user_admin.email, "ADMIN_TOKEN_SECRET"
-        )
-    ).secret
+    await helpers.create_token(
+        test_session, user_admin.email, "ADMIN_TOKEN_SECRET"
+    )
+
+    return "ADMIN_TOKEN_SECRET"
 
 
 @pytest.fixture
@@ -291,11 +287,9 @@ async def get_test_token(test_token):
 
 @pytest.fixture
 async def get_dummy_token(test_session):
-    token = await helpers.create_token(
-        test_session, "dummy@mail.com", "DUMMY_TOKEN"
-    )
+    await helpers.create_token(test_session, "dummy@mail.com", "DUMMY_TOKEN")
 
-    return token.secret
+    return "DUMMY_TOKEN"
 
 
 # OAuth fixtures
@@ -554,11 +548,11 @@ async def test_thirdparty_client(test_session, test_user):
 async def test_thirdparty_token(
     test_session, test_user, test_thirdparty_client
 ):
-    return (
-        await helpers.create_token(
-            test_session,
-            test_user.email,
-            "thirdparty-token-secret",
-            test_thirdparty_client,
-        )
-    ).secret
+    await helpers.create_token(
+        test_session,
+        test_user.email,
+        "thirdparty-token-secret",
+        test_thirdparty_client,
+    )
+
+    return "thirdparty-token-secret"

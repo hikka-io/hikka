@@ -1,7 +1,7 @@
 from app.models import User, AuthToken, UserOAuth, AuthTokenRequest, Client
 from app.common.auth.service import normalize_email, is_email_taken
+from app.utils import hashpwd, hash_token, new_token, utcnow
 from sqlalchemy import select, update, func, ScalarResult
-from app.utils import hashpwd, new_token, utcnow
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.service import get_user_by_username
 from datetime import timedelta, datetime
@@ -155,8 +155,14 @@ async def create_user(session: AsyncSession, signup: SignupArgs) -> User:
     return user
 
 
-async def create_auth_token(session: AsyncSession, user: User) -> AuthToken:
+async def create_auth_token(
+    session: AsyncSession,
+    user: User,
+    client: Client | None = None,
+    scope: list[str] | None = None,
+) -> dict:
     now = utcnow()
+    secret = new_token()
 
     # Update user login time
     user.login = now
@@ -166,17 +172,26 @@ async def create_auth_token(session: AsyncSession, user: User) -> AuthToken:
     token = AuthToken(
         **{
             "expiration": now + timedelta(minutes=30),
-            "secret": new_token(),
+            "secret": hash_token(secret),
             "created": now,
             "used": now,
             "user": user,
         }
     )
 
+    if client:
+        token.client = client
+        token.scope = scope
+
     session.add_all([user, token])
     await session.commit()
 
-    return token
+    # Only hash is stored and this is the one time secret is returned
+    return {
+        "expiration": token.expiration,
+        "created": token.created,
+        "secret": secret,
+    }
 
 
 async def create_password_token(session: AsyncSession, user: User) -> User:
@@ -302,15 +317,9 @@ async def expire_auth_token_request(
 async def create_auth_token_from_request(
     session: AsyncSession, request: AuthTokenRequest
 ):
-    token = await create_auth_token(session, request.user)
-
-    # Add client and scope to just created token
-    token.client = request.client
-    token.scope = request.scope
-
-    await session.commit()
-
-    return token
+    return await create_auth_token(
+        session, request.user, request.client, request.scope
+    )
 
 
 async def count_user_thirdparty_auth_tokens(

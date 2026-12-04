@@ -1,10 +1,10 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from client_requests import request_watch_add
 from client_requests import request_watch
+from app.utils import hash_token, utcnow
 from client_requests import request_me
 from app.models import AuthToken, User
 from datetime import timedelta
-from app.utils import utcnow
 from sqlalchemy import select
 from fastapi import status
 
@@ -12,7 +12,7 @@ from fastapi import status
 async def get_token(test_session, secret):
     return await test_session.scalar(
         select(AuthToken)
-        .filter(AuthToken.secret == secret)
+        .filter(AuthToken.secret == hash_token(secret))
         .execution_options(populate_existing=True)
     )
 

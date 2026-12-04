@@ -1,12 +1,12 @@
 from app.models import User, UserOAuth, AuthToken, Client, SystemTimestamp
 from app.common.auth.service import normalize_email
+from app.utils import hash_token, new_token, utcnow
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.sync.pipeline.actions import actions
 from app.sync.pipeline import process_logs
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.inspection import inspect
 from datetime import datetime, timedelta
-from app.utils import new_token, utcnow
 from sqlalchemy import select, delete
 from app.models import SyncFailure
 from app import constants
@@ -90,7 +90,7 @@ async def create_token(
     token = AuthToken(
         **{
             "expiration": now + timedelta(minutes=30),
-            "secret": token_secret,
+            "secret": hash_token(token_secret),
             "created": now,
             "user": user,
             "client": client,

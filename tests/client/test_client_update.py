@@ -54,15 +54,15 @@ async def test_client_update(client, test_session, test_user, test_token):
         test_session, test_user, "test-thirdparty-client"
     )
 
-    thirdparty_token = (
-        await helpers.create_token(
-            test_session,
-            test_user.email,
-            "thirdparty-client-token",
-            thirdparty_client,
-            [constants.SCOPE_CLIENT],
-        )
-    ).secret
+    thirdparty_token = "thirdparty-client-token"
+
+    await helpers.create_token(
+        test_session,
+        test_user.email,
+        thirdparty_token,
+        thirdparty_client,
+        [constants.SCOPE_CLIENT],
+    )
 
     client_reference = old_client_info["reference"]
 
