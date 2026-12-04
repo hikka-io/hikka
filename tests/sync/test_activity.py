@@ -37,6 +37,12 @@ async def test_activity(client, test_session, create_test_user):
             "data": {},
         },
         {
+            "created": noon - timedelta(days=2, hours=3),
+            "log_type": constants.LOG_EDIT_ACCEPT_AUTO,
+            "user_id": user_id,
+            "data": {},
+        },
+        {
             "created": noon - timedelta(days=1),
             "log_type": constants.LOG_WATCH_CREATE,
             "user_id": user_id,
@@ -116,7 +122,7 @@ async def test_activity(client, test_session, create_test_user):
     )
 
     assert activity[day_minus_1] == 1  # 1 watch
-    assert activity[day_minus_2] == 2  # 1 comment + 1 edit
+    assert activity[day_minus_2] == 3  # 1 comment + 2 edits
     assert activity[day_minus_3] == 1  # 3 favourites on same target = 1
 
     # API fills days with no activity with zeros
@@ -134,7 +140,7 @@ async def test_activity(client, test_session, create_test_user):
         ).timestamp()
     )
 
-    assert activity[day_minus_2] == 2
+    assert activity[day_minus_2] == 3
     assert activity[day_minus_10] == 0
 
     # There should be no diplicates

@@ -1,7 +1,7 @@
+from app.sync.reviews import refresh_review_scores, update_review_score
 from app.sync.ranking.collections import queue_collection_ranking
 from app.sync.digests.user_stats import queue_user_stats
 from app.sync.digests.activity import queue_activity
-from app.sync.reviews import update_review_score
 from app.sync.export import queue_export
 from app.database import sessionmanager
 from .runner import process_logs
@@ -69,16 +69,20 @@ actions = {
     ],
     constants.LOG_SETTINGS_IMPORT_WATCH: [
         generate_import_watch,
+        refresh_review_scores,
         queue_export,
     ],
     constants.LOG_SETTINGS_IMPORT_READ: [
         generate_import_read,
+        refresh_review_scores,
         queue_export,
     ],
     constants.LOG_SETTINGS_WATCH_DELETE: [
+        refresh_review_scores,
         queue_export,
     ],
     constants.LOG_SETTINGS_READ_DELETE: [
+        refresh_review_scores,
         queue_export,
     ],
     constants.LOG_FAVOURITE: [
@@ -102,6 +106,9 @@ actions = {
         queue_collection_ranking,
         queue_user_stats,
     ],
+    constants.LOG_COMMENT_EDIT: [
+        queue_user_stats,
+    ],
     constants.LOG_VOTE_SET: [
         generate_comment_vote,
         generate_collection_vote,
@@ -113,6 +120,10 @@ actions = {
         queue_activity,
     ],
     constants.LOG_EDIT_CREATE: [
+        queue_user_stats,
+        queue_activity,
+    ],
+    constants.LOG_EDIT_ACCEPT_AUTO: [
         queue_user_stats,
         queue_activity,
     ],

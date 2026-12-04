@@ -23,6 +23,7 @@ async def get_user_stats_data(session: AsyncSession, user_id: UUID) -> dict:
     comments_count = await session.scalar(
         select(func.count(Comment.id)).filter(
             Comment.author_id == user_id,
+            Comment.private == False,  # noqa: E712
             Comment.deleted == False,  # noqa: E712
             Comment.hidden == False,  # noqa: E712
         )

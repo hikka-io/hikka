@@ -44,6 +44,7 @@ async def rebuild_activity(session: AsyncSession, user_id: UUID):
                     constants.LOG_COMMENT_WRITE,
                     constants.LOG_FOLLOW,
                     constants.LOG_EDIT_CREATE,
+                    constants.LOG_EDIT_ACCEPT_AUTO,
                     constants.LOG_WATCH_CREATE,
                     constants.LOG_WATCH_UPDATE,
                     constants.LOG_READ_CREATE,
