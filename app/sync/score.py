@@ -1,4 +1,4 @@
-from sqlalchemy import select, update, func, case, or_
+from sqlalchemy import select, update, exists, func, case, or_
 from app.database import sessionmanager
 from app import constants
 
@@ -40,9 +40,11 @@ async def update_scores():
             content_type, content_model, list_model = entry
 
             if content_type == constants.CONTENT_ANIME:
-                content_id = list_model.anime_id.label("content_id")
+                list_content_id = list_model.anime_id
             else:
-                content_id = list_model.content_id.label("content_id")
+                list_content_id = list_model.content_id
+
+            content_id = list_content_id.label("content_id")
 
             # Mean score for content type (C)
             global_mean = await session.scalar(
@@ -93,6 +95,23 @@ async def update_scores():
                             weighted_score
                         ),
                         content_model.native_scored_by.is_distinct_from(v),
+                    ),
+                )
+            )
+
+            # Titles with every score removed are missing from subquery
+            await session.execute(
+                update(content_model)
+                .values(
+                    native_score=0,
+                    native_scored_by=0,
+                    needs_search_update=True,
+                )
+                .filter(
+                    content_model.native_scored_by > 0,
+                    ~exists().where(
+                        list_content_id == content_model.id,
+                        list_model.score > 0,
                     ),
                 )
             )

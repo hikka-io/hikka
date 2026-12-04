@@ -1,8 +1,8 @@
 from client_requests import request_watch_add
 from app.sync.export import rebuild_export
 from app.sync.pipeline import run_updates
-from app.models import UserExport
-from sqlalchemy import select
+from app.models import UserExport, Anime
+from sqlalchemy import select, update
 from fastapi import status
 from app import constants
 import helpers
@@ -43,3 +43,18 @@ async def test_export(
     assert export.anime[0]["hikka_slug"] == "bocchi-the-rock-9e172d"
     assert export.anime[0]["score"] == 8
     assert export.manga == []
+
+    # Deleted titles are left out like in the list itself
+    await test_session.execute(
+        update(Anime)
+        .filter(Anime.slug == "bocchi-the-rock-9e172d")
+        .values(deleted=True)
+    )
+
+    await test_session.commit()
+
+    await rebuild_export(test_session, create_test_user.id)
+    await test_session.commit()
+
+    await test_session.refresh(export)
+    assert export.anime == []

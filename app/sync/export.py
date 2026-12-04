@@ -23,7 +23,10 @@ from app.models import (
 async def get_export_data(session: AsyncSession, user_id: UUID):
     watch_list = await session.scalars(
         select(AnimeWatch)
-        .filter(AnimeWatch.user_id == user_id)
+        .filter(
+            AnimeWatch.user_id == user_id,
+            AnimeWatch.anime.has(Anime.deleted == False),  # noqa: E712
+        )
         .options(
             selectinload(AnimeWatch.anime)
             .load_only(Anime.mal_id, Anime.slug)
@@ -35,7 +38,10 @@ async def get_export_data(session: AsyncSession, user_id: UUID):
 
     manga_read_list = await session.scalars(
         select(MangaRead)
-        .filter(MangaRead.user_id == user_id)
+        .filter(
+            MangaRead.user_id == user_id,
+            MangaRead.content.has(Manga.deleted == False),  # noqa: E712
+        )
         .options(
             selectinload(MangaRead.content)
             .load_only(Manga.mal_id, Manga.slug)
@@ -47,7 +53,10 @@ async def get_export_data(session: AsyncSession, user_id: UUID):
 
     novel_read_list = await session.scalars(
         select(NovelRead)
-        .filter(NovelRead.user_id == user_id)
+        .filter(
+            NovelRead.user_id == user_id,
+            NovelRead.content.has(Novel.deleted == False),  # noqa: E712
+        )
         .options(
             selectinload(NovelRead.content)
             .load_only(Novel.mal_id, Novel.slug)

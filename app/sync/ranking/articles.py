@@ -10,9 +10,9 @@ from app import constants
 async def recalculate_article_stats(session: AsyncSession):
     print("Recalculating top article author stats")
 
-    articles_count_weight = 1.5
-    comment_count_weight = 1
-    vote_weight = 2
+    articles_count_weight = 3
+    comment_count_weight = 2
+    vote_weight = 4
 
     last_30_days = utcnow() - timedelta(days=30)
 

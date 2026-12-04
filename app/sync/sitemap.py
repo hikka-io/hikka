@@ -58,20 +58,16 @@ async def update_sitemap():
     settings = get_settings()
 
     async with sessionmanager.session() as session:
-        with open(
-            f"{settings.backend.sitemap_path}/sitemap_anime.json", "w"
-        ) as file:
-            result = await generate_sitemap(session, constants.CONTENT_ANIME)
-            file.write(json.dumps(result))
+        for content_type in [
+            constants.CONTENT_ANIME,
+            constants.CONTENT_MANGA,
+            constants.CONTENT_NOVEL,
+        ]:
+            # Opening file for writing empties it so data comes first
+            result = await generate_sitemap(session, content_type)
+            path = (
+                f"{settings.backend.sitemap_path}/sitemap_{content_type}.json"
+            )
 
-        with open(
-            f"{settings.backend.sitemap_path}/sitemap_manga.json", "w"
-        ) as file:
-            result = await generate_sitemap(session, constants.CONTENT_MANGA)
-            file.write(json.dumps(result))
-
-        with open(
-            f"{settings.backend.sitemap_path}/sitemap_novel.json", "w"
-        ) as file:
-            result = await generate_sitemap(session, constants.CONTENT_NOVEL)
-            file.write(json.dumps(result))
+            with open(path, "w") as file:
+                file.write(json.dumps(result))

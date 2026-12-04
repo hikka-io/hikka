@@ -118,6 +118,14 @@ async def generate_feed_session(session, all: bool = False):
 
         for entry in content.unique():
             name = entry.reference
+            filter_content_type = entry.content_type
+
+            # Special hack for articles with no content
+            if (
+                entry.data_type == constants.CONTENT_ARTICLE
+                and entry.content_type is None
+            ):
+                filter_content_type = constants.NO_CONTENT
 
             if feed := await session.scalar(
                 select(Feed).filter(
@@ -125,15 +133,11 @@ async def generate_feed_session(session, all: bool = False):
                     Feed.content_id == entry.id,
                 )
             ):
-                feed.filter_content_type = entry.content_type
+                feed.filter_content_type = filter_content_type
                 feed.created = entry.created
 
                 if entry.data_type == constants.CONTENT_ARTICLE:
                     feed.filter_category = entry.category
-
-                    # Special hack for articles with no content
-                    if entry.content_type is None:
-                        feed.filter_content_type = constants.NO_CONTENT
 
                 if session.is_modified(feed):
                     print(f"Added {entry.data_type} feed entry for {name}")
@@ -142,7 +146,7 @@ async def generate_feed_session(session, all: bool = False):
 
             feed = Feed(
                 **{
-                    "filter_content_type": entry.content_type,
+                    "filter_content_type": filter_content_type,
                     "content_type": entry.data_type,
                     "author_id": entry.author_id,
                     "created": entry.created,

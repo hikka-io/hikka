@@ -35,8 +35,13 @@ async def update_schedule_aired(session: AsyncSession):
         .order_by(asc(AnimeSchedule.airing_at))
     )
 
+    previous_airing_at = None
+
     for schedule in aired:
-        system_timestamp.timestamp = schedule.airing_at
+        if previous_airing_at and schedule.airing_at != previous_airing_at:
+            system_timestamp.timestamp = previous_airing_at
+
+        previous_airing_at = schedule.airing_at
 
         anime = await session.scalar(
             select(Anime).filter(
@@ -93,6 +98,9 @@ async def update_schedule_aired(session: AsyncSession):
             # so search index has to be updated
             anime.needs_search_update = True
 
+            # Log time stays close to its commit for the pipeline lag
+            changed = utcnow()
+
             edit = Edit(
                 **{
                     "content_type": constants.CONTENT_ANIME,
@@ -101,8 +109,8 @@ async def update_schedule_aired(session: AsyncSession):
                     "system_edit": True,
                     "before": before,
                     "after": after,
-                    "created": now,
-                    "updated": now,
+                    "created": changed,
+                    "updated": changed,
                 }
             )
 
@@ -110,7 +118,7 @@ async def update_schedule_aired(session: AsyncSession):
                 **{
                     "log_type": constants.LOG_SCHEDULE_ANIME,
                     "target_id": anime.id,
-                    "created": now,
+                    "created": changed,
                     "user": None,
                     "data": {
                         "before": before,
@@ -121,6 +129,9 @@ async def update_schedule_aired(session: AsyncSession):
 
             session.add_all([anime, edit, log])
             await session.commit()
+
+    if previous_airing_at:
+        system_timestamp.timestamp = previous_airing_at
 
     await session.commit()
 

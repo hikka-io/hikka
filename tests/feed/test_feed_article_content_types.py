@@ -50,6 +50,20 @@ async def test_feed_article_content_types(
         },
     )
 
+    # Create article without content
+    await request_create_article(
+        client,
+        get_test_token,
+        {
+            "document": [{"text": "General article"}],
+            "title": "General news",
+            "category": "news",
+            "tags": ["test"],
+            "content": None,
+            "draft": False,
+        },
+    )
+
     # Create collection for good measure
     await request_create_collection(
         client,
@@ -95,3 +109,13 @@ async def test_feed_article_content_types(
 
     assert response.status_code == status.HTTP_200_OK
     assert len(response.json()) == 2  # 1 manga article + 1 collection
+
+    # New article without content is filterable after first run
+    response = await request_feed(
+        client,
+        {"article_content_types": ["no_content"]},
+        get_test_token,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert len(response.json()) == 2  # 1 general article + 1 collection
