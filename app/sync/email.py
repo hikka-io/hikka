@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils import get_settings, utcnow
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import selectinload
 from app.database import sessionmanager
 from app.models import EmailMessage
@@ -80,6 +81,16 @@ async def send_email(session: AsyncSession, email: EmailMessage):
 
                 print(f"Sent email: {email.type}")
 
+            # Bad address or request won't succeed on retry
+            elif response.status == 400:
+                response_text = await response.text()
+                email.error = f"{response.status}: {response_text[:1000]}"
+
+                session.add(email)
+                await session.commit()
+
+                print(f"Rejected email: {email.type} ({email.error})")
+
 
 async def send_emails():
     """Send pending emails via Mailgun api"""
@@ -94,6 +105,7 @@ async def send_emails():
             select(EmailMessage)
             .filter(
                 EmailMessage.sent == False,  # noqa: E712
+                EmailMessage.error == None,  # noqa: E711
                 EmailMessage.created > min_created,
             )
             .options(selectinload(EmailMessage.user))
@@ -105,6 +117,12 @@ async def send_emails():
             # One failed email shouldn't stop the rest of the batch
             try:
                 await send_email(session, email)
+
+            # Session can't be used after failed commit and emails sent
+            # after it would stay unmarked, next run picks up the rest
+            except SQLAlchemyError as e:
+                print(f"Failed to save email: {email.type} ({e})")
+                break
 
             except Exception as e:
                 print(f"Failed to send email: {email.type} ({e})")

@@ -20,6 +20,7 @@ class EmailMessage(Base):
 
     sent_time: Mapped[datetime] = mapped_column(default=None, nullable=True)
     sent: Mapped[bool] = mapped_column(default=False)
+    error: Mapped[str] = mapped_column(nullable=True)
     type: Mapped[str] = mapped_column(String(32))
     created: Mapped[datetime]
     content: Mapped[str]
