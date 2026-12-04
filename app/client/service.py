@@ -102,8 +102,12 @@ async def update_client(
 ) -> Client:
     now = utcnow()
 
-    if update.name is not None:
+    if update.name is not None and update.name != client.name:
         client.name = update.name
+
+        # Changing name of verified app is bit shady
+        # hence we drop verification
+        client.verified = False
 
     if update.description is not None:
         client.description = update.description

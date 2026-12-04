@@ -2,11 +2,17 @@ import uuid
 
 from starlette import status
 
-from tests.client_requests import request_client_create, request_client_update
+from tests.client_requests import (
+    request_client_full_info,
+    request_client_create,
+    request_client_update,
+    request_client_delete,
+)
 from app import constants
+import helpers
 
 
-async def test_client_update(client, test_token):
+async def test_client_update(client, test_session, test_user, test_token):
     name = "test-client"
     description = "test client description"
     endpoint = "hikka://auth/"
@@ -42,6 +48,40 @@ async def test_client_update(client, test_token):
     assert new_client_info["endpoint"] == new_endpoint
 
     assert new_client_info["secret"] != old_client_info["secret"]
+
+    # Third-party apps can't manage clients even with client scopes
+    thirdparty_client = await helpers.create_client(
+        test_session, test_user, "test-thirdparty-client"
+    )
+
+    thirdparty_token = (
+        await helpers.create_token(
+            test_session,
+            test_user.email,
+            "thirdparty-client-token",
+            thirdparty_client,
+            [constants.SCOPE_CLIENT],
+        )
+    ).secret
+
+    client_reference = old_client_info["reference"]
+
+    responses = [
+        await request_client_create(
+            client, thirdparty_token, name, description, endpoint
+        ),
+        await request_client_full_info(
+            client, thirdparty_token, client_reference
+        ),
+        await request_client_update(
+            client, thirdparty_token, client_reference, "test-client-renamed"
+        ),
+        await request_client_delete(client, thirdparty_token, client_reference),
+    ]
+
+    for response in responses:
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "permission:denied"
 
 
 async def test_client_update_nonexistent(client, test_token):

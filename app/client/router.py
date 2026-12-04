@@ -86,7 +86,14 @@ async def get_client_by_reference(client: Client = Depends(validate_client)):
     "/{client_reference}/full",
     summary="Get user full client by reference",
     response_model=ClientFullResponse,
-    dependencies=[Depends(auth_required(scope=[constants.SCOPE_READ_CLIENT]))],
+    dependencies=[
+        Depends(
+            auth_required(
+                scope=[constants.SCOPE_READ_CLIENT],
+                forbid_thirdparty=True,
+            )
+        )
+    ],
 )
 async def get_user_client(client: Client = Depends(validate_user_client)):
     return client
@@ -102,6 +109,7 @@ async def create_user_client(
         auth_required(
             permissions=[constants.PERMISSION_CLIENT_CREATE],
             scope=[constants.SCOPE_CREATE_CLIENT],
+            forbid_thirdparty=True,
         )
     ),
 ):
@@ -117,6 +125,7 @@ async def create_user_client(
             auth_required(
                 permissions=[constants.PERMISSION_CLIENT_UPDATE],
                 scope=[constants.SCOPE_UPDATE_CLIENT],
+                forbid_thirdparty=True,
             )
         )
     ],
@@ -138,6 +147,7 @@ async def update_user_client(
             auth_required(
                 permissions=[constants.PERMISSION_CLIENT_DELETE],
                 scope=[constants.SCOPE_DELETE_CLIENT],
+                forbid_thirdparty=True,
             )
         )
     ],
@@ -158,6 +168,7 @@ async def delete_user_client(
             auth_required(
                 permissions=[constants.PERMISSION_CLIENT_VERIFY],
                 scope=[constants.SCOPE_VERIFY_CLIENT],
+                forbid_thirdparty=True,
             )
         )
     ],
