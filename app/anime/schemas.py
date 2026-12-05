@@ -36,6 +36,7 @@ class AnimeSearchArgs(QuerySearchArgs, AnimeSearchArgsBase):
             sort_list,
             [
                 "native_scored_by",
+                "favourited_by",
                 "native_score",
                 "media_type",
                 "start_date",
