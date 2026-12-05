@@ -57,6 +57,7 @@ def build_anime_order_by(sort: list[str]):
             "watch_created": AnimeWatch.created,
             "native_score": Anime.native_score,
             "watch_score": AnimeWatch.score,
+            "favorite_by": Anime.favourites_count,
             "media_type": Anime.media_type,
             "start_date": Anime.start_date,
             "scored_by": Anime.scored_by,
@@ -76,6 +77,7 @@ def build_read_content_order_by(model: type[Manga | Novel], sort: list[str]):
         | {
             "native_scored_by": model.native_scored_by,
             "native_score": model.native_score,
+            "favorite_by": model.favourites_count,
             "media_type": model.media_type,
             "start_date": model.start_date,
             "scored_by": model.scored_by,

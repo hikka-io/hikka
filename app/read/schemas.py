@@ -61,6 +61,7 @@ class ReadSearchArgs(CustomModel, ReadSearchBaseMixin, YearsMixin):
                 "read_updated",
                 "read_created",
                 "read_score",
+                "favorite_by",
                 "media_type",
                 "start_date",
                 "scored_by",

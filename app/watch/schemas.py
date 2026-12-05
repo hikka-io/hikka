@@ -49,6 +49,7 @@ class AnimeWatchSearchArgs(AnimeSearchArgsBase):
                 "watch_updated",
                 "watch_created",
                 "watch_score",
+                "favorite_by",
                 "media_type",
                 "start_date",
                 "scored_by",

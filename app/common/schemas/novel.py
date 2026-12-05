@@ -44,6 +44,7 @@ class NovelSearchArgs(
             [
                 "native_scored_by",
                 "native_score",
+                "favorite_by",
                 "media_type",
                 "start_date",
                 "scored_by",
