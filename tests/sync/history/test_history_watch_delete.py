@@ -67,7 +67,9 @@ async def test_history_watch_delete(test_session, create_test_user):
     assert history_count == 2
 
     # And how get history entries
-    history = await test_session.scalars(select(History))
+    history = await test_session.scalars(
+        select(History).order_by(History.created.asc())
+    )
     history = history.all()
 
     assert history[0].history_type == constants.HISTORY_WATCH

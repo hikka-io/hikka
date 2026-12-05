@@ -1,18 +1,20 @@
+from datetime import datetime, timedelta, timezone, date
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta, date
 from app.utils import utcnow, chunkify
 from itertools import groupby
 from app.models import Digest
 import json
 
 
+# Naive datetimes are UTC, whatever time zone script runs in
 class DateTimeEncoder(json.JSONEncoder):
     def default(self, obj):
         if isinstance(obj, datetime):
-            return int(obj.timestamp())
+            return int(obj.replace(tzinfo=timezone.utc).timestamp())
         elif isinstance(obj, date):
-            return int(datetime.combine(obj, datetime.min.time()).timestamp())
+            midnight = datetime.combine(obj, datetime.min.time(), timezone.utc)
+            return int(midnight.timestamp())
         return super().default(obj)
 
 

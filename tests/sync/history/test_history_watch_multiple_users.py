@@ -54,7 +54,9 @@ async def test_history_watch_multiple_users(
     assert history_count == 2
 
     # And how get history entries
-    history = await test_session.scalars(select(History))
+    history = await test_session.scalars(
+        select(History).order_by(History.created.asc())
+    )
     history = history.all()
 
     assert history[0].user_id == user_id

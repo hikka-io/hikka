@@ -9,7 +9,6 @@ from app.utils import round_datetime, utcnow
 from sqlalchemy import select, func, desc
 from datetime import datetime, timedelta
 from app.database import sessionmanager
-from sqlalchemy.orm import joinedload
 from app import constants
 import json
 import copy
@@ -104,6 +103,7 @@ class YearStatsGenerator:
 
         # Here we hold bunch of temporary stuff
         self.activity_days = {}
+        self.genres_cache = {}
         self.status_cache = {}
         self.state_cache = {}
 
@@ -112,6 +112,7 @@ class YearStatsGenerator:
 
     async def calculate(self):
         await self._fetch_history()
+        await self._fetch_genres()
         self._process_history()
 
         for user_ref in self.status_cache:
@@ -163,6 +164,7 @@ class YearStatsGenerator:
                 Comment.created >= self.start,
                 Comment.created < self.end,
                 Comment.private == False,  # noqa: E712
+                Comment.deleted == False,  # noqa: E712
                 Comment.hidden == False,  # noqa: E712
             )
             .group_by(Comment.author_id)
@@ -275,14 +277,12 @@ class YearStatsGenerator:
                     ]
                 ),
             )
-            .options(joinedload(History.user))
             .order_by(History.created.asc())
         )
 
-    async def _find_top_genres(self, user_ref):
-        # Building genses cache so we don't do unnecessary queries
+    async def _fetch_genres(self):
         genres = await self.session.scalars(select(Genre))
-        genres_cache = {
+        self.genres_cache = {
             genre.id: {
                 "name_ua": genre.name_ua,
                 "name_en": genre.name_en,
@@ -291,6 +291,7 @@ class YearStatsGenerator:
             for genre in genres
         }
 
+    async def _find_top_genres(self, user_ref):
         for content_type in self.status_cache[user_ref]:
             content_ids = list(
                 set(
@@ -328,7 +329,7 @@ class YearStatsGenerator:
                 if entry.cnt < MIN_GENRE_OCCURENCES:
                     continue
 
-                genre_entry = genres_cache.get(entry.genre_id)
+                genre_entry = self.genres_cache.get(entry.genre_id)
                 self.stats[user_ref]["genres"][content_type].append(
                     genre_entry | {"count": entry.cnt}
                 )
@@ -588,7 +589,7 @@ class YearStatsGenerator:
                         }
                     )
 
-                    tmp_state["complete_time"] = created
+                tmp_state["complete_time"] = created
 
             tmp_state["status"] = after["status"]
 
@@ -693,39 +694,45 @@ class YearStatsGenerator:
         )
 
 
-async def digest_year_summary():
-    async with sessionmanager.session() as session:
-        start = kyiv_to_utc(datetime(2025, 1, 1))
-        end = kyiv_to_utc(datetime(2026, 1, 1))
-        digest_name = "year-summary-2025"
-        now = utcnow()
+async def generate_year_summary(session: AsyncSession, year: int):
+    start = kyiv_to_utc(datetime(year, 1, 1))
+    end = kyiv_to_utc(datetime(year + 1, 1, 1))
+    digest_name = f"year-summary-{year}"
+    now = utcnow()
 
-        # We should stop generating after 1 day of end period
-        if now > end + timedelta(days=1):
-            return
+    generator = YearStatsGenerator(session, start, end)
+    result = await generator.calculate()
 
-        generator = YearStatsGenerator(session, start, end)
-        result = await generator.calculate()
+    for user_id in result:
+        data = json.loads(json.dumps(result[user_id], cls=DateTimeEncoder))
 
-        for user_id in result:
-            data = json.loads(json.dumps(result[user_id], cls=DateTimeEncoder))
-
-            await session.execute(
-                insert(Digest)
-                .values(
-                    name=digest_name,
-                    user_id=user_id,
-                    created=now,
-                    updated=now,
-                    data=data,
-                )
-                .on_conflict_do_update(
-                    index_elements=[Digest.user_id, Digest.name],
-                    set_={
-                        "updated": now,
-                        "data": data,
-                    },
-                )
+        await session.execute(
+            insert(Digest)
+            .values(
+                name=digest_name,
+                user_id=user_id,
+                created=now,
+                updated=now,
+                data=data,
             )
+            .on_conflict_do_update(
+                index_elements=[Digest.user_id, Digest.name],
+                set_={
+                    "updated": now,
+                    "data": data,
+                },
+            )
+        )
 
-        await session.commit()
+    await session.commit()
+
+
+async def digest_year_summary():
+    year = 2026
+
+    # We should stop generating after 1 day of end period
+    if utcnow() > kyiv_to_utc(datetime(year + 1, 1, 1)) + timedelta(days=1):
+        return
+
+    async with sessionmanager.session() as session:
+        await generate_year_summary(session, year)
