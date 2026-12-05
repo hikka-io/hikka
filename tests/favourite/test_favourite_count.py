@@ -77,15 +77,15 @@ async def test_favourite_count(
         ("fullmetal-alchemist-7ef8d2", request_manga_search),
         ("kono-subarashii-sekai-ni-shukufuku-wo-cc5525", request_novel_search),
     ]:
-        response = await request_search(client, {"sort": ["favorite_by:desc"]})
+        response = await request_search(client, {"sort": ["favourited_by:desc"]})
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["list"][0]["slug"] == slug
 
-        response = await request_search(client, {"sort": ["favorite_by:asc"]})
+        response = await request_search(client, {"sort": ["favourited_by:asc"]})
         assert response.status_code == status.HTTP_200_OK
         response = await request_search(
             client,
-            {"sort": ["favorite_by:asc"]},
+            {"sort": ["favourited_by:asc"]},
             page=response.json()["pagination"]["pages"],
         )
         assert response.status_code == status.HTTP_200_OK

@@ -43,8 +43,8 @@ class NovelSearchArgs(
             sort_list,
             [
                 "native_scored_by",
+                "favourited_by",
                 "native_score",
-                "favorite_by",
                 "media_type",
                 "start_date",
                 "scored_by",
