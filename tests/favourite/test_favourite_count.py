@@ -12,6 +12,8 @@ from client_requests import (
     request_characters_info,
     request_favourite_add,
     request_anime_search,
+    request_manga_search,
+    request_novel_search,
     request_people_info,
     request_collections,
     request_anime_info,
@@ -69,6 +71,25 @@ async def test_favourite_count(
     for content_type, slug, request_info in entries:
         response = await request_info(client, slug)
         assert response.json()["favourites_count"] == 2
+
+    for slug, request_search in [
+        ("bocchi-the-rock-9e172d", request_anime_search),
+        ("fullmetal-alchemist-7ef8d2", request_manga_search),
+        ("kono-subarashii-sekai-ni-shukufuku-wo-cc5525", request_novel_search),
+    ]:
+        response = await request_search(client, {"sort": ["favourited_by:desc"]})
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["list"][0]["slug"] == slug
+
+        response = await request_search(client, {"sort": ["favourited_by:asc"]})
+        assert response.status_code == status.HTTP_200_OK
+        response = await request_search(
+            client,
+            {"sort": ["favourited_by:asc"]},
+            page=response.json()["pagination"]["pages"],
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["list"][-1]["slug"] == slug
 
     response = await request_favourite_delete(
         client, "anime", "bocchi-the-rock-9e172d", get_dummy_token
