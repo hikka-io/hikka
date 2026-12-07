@@ -1,5 +1,20 @@
+from app import constants
+
 # Digests without version use 2025 layout
 SUMMARY_VERSION = 2
+
+# Days with more minutes of watching and reading are treated as backfill
+BACKFILL_DAY_LIMIT = 18 * 60
+
+# Assumed reading time in minutes
+CHAPTER_MINUTES = {"manga": 5, "novel": 10}
+VOLUME_MINUTES = {"manga": 40, "novel": 240}
+
+CONTENT_TYPES = {
+    constants.HISTORY_WATCH: "anime",
+    constants.HISTORY_READ_MANGA: "manga",
+    constants.HISTORY_READ_NOVEL: "novel",
+}
 
 # Limit for top of completed titles
 TOP_LIMIT = 3

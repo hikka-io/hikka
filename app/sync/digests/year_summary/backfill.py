@@ -1,0 +1,32 @@
+from .constants import BACKFILL_DAY_LIMIT, CONTENT_TYPES
+from .progress import estimate_minutes, find_progress
+from app.common.utils import utc_to_kyiv
+from collections import defaultdict
+
+
+# Filling in list by hand looks like impossible amount of watching in one day
+def find_backfill_records(history):
+    day_records = defaultdict(list)
+    day_minutes = defaultdict(int)
+
+    for entry in history:
+        content_type = CONTENT_TYPES.get(entry.history_type)
+
+        if not content_type or "after" not in entry.data:
+            continue
+
+        day = (entry.user_id, utc_to_kyiv(entry.created).date())
+        progress = find_progress(entry.data)
+
+        day_minutes[day] += estimate_minutes(
+            content_type, entry.content, progress
+        )
+
+        day_records[day].append(entry.id)
+
+    return {
+        record_id
+        for day, minutes in day_minutes.items()
+        if minutes > BACKFILL_DAY_LIMIT
+        for record_id in day_records[day]
+    }

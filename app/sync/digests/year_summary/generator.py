@@ -3,7 +3,9 @@ from app.sync.digests.utils import find_consecutive_days
 from app.common.utils import utc_to_kyiv, get_month
 from sqlalchemy.ext.asyncio import AsyncSession
 from .contributions import fetch_contributions
+from .backfill import find_backfill_records
 from app.utils import round_datetime
+from .progress import find_progress
 from app.models import History
 from datetime import datetime
 from sqlalchemy import select
@@ -16,6 +18,7 @@ from .constants import (
     DEFAULT_READ_ENTRY,
     TRACKED_STATUSES,
     SUMMARY_VERSION,
+    CONTENT_TYPES,
     COMPLETED,
     TOP_LIMIT,
     PLANNED,
@@ -33,6 +36,7 @@ class YearStatsGenerator:
         self.end = end
 
         # Here we hold bunch of temporary stuff
+        self.backfill_records = set()
         self.activity_days = {}
         self.status_cache = {}
         self.state_cache = {}
@@ -42,6 +46,7 @@ class YearStatsGenerator:
 
     async def calculate(self):
         await self.fetch_history()
+        self.backfill_records = find_backfill_records(self.history)
         self.process_history()
 
         genres = await fetch_genres(self.session)
@@ -70,7 +75,7 @@ class YearStatsGenerator:
         return self.stats
 
     async def fetch_history(self):
-        self.history = await self.session.scalars(
+        result = await self.session.scalars(
             select(History)
             .filter(
                 History.created >= self.start,
@@ -85,6 +90,8 @@ class YearStatsGenerator:
             )
             .order_by(History.created.asc())
         )
+
+        self.history = list(result)
 
     def calculate_top(self, user_ref):
         for content_type in self.state_cache[user_ref]:
@@ -162,11 +169,7 @@ class YearStatsGenerator:
 
     def process_history(self):
         for record in self.history:
-            content_type = {
-                constants.HISTORY_WATCH: "anime",
-                constants.HISTORY_READ_MANGA: "manga",
-                constants.HISTORY_READ_NOVEL: "novel",
-            }.get(record.history_type)
+            content_type = CONTENT_TYPES.get(record.history_type)
 
             if not content_type:
                 continue
@@ -288,13 +291,13 @@ class YearStatsGenerator:
         content,
         history_entry,
         created,
+        backfill,
     ):
         month = get_month(created)
 
         # Bunch of variables for cleaner code
         tmp_state = self.state_cache[user_ref][content_type][content_ref]
 
-        before = history_entry.get("before", {})
         after = history_entry["after"]
 
         # NOTE: I hate this
@@ -364,62 +367,26 @@ class YearStatsGenerator:
         if "rereads" in after:
             tmp_state["rereads"] = after["rereads"]
 
-        if "episodes" in after:
-            current_eps = after["episodes"]
-            before_eps = before.get("episodes") or 0
-
-            # Reseting in case of rewarch
-            if current_eps < before_eps:
-                before_eps = 0
-
-            # Calculating new episoded in history entry
-            new_episodes = current_eps - before_eps
-            tmp_state["total_episodes"] += new_episodes
-
-            # If content has duration specidied
-            # calculating user watch duration
-            if content.duration:
-                new_duration = new_episodes * content.duration
-
-                # TODO: Calculate separately and handle deletes
-                self.stats[user_ref]["duration_total"] += new_duration
-
-                self.stats[user_ref]["duration_month"][month] += new_duration
-
-        volumes_changed = False
-        if "volumes" in after:
-            current_vol = after["volumes"]
-            before_vol = before.get("volumes") or 0
-
-            # Reseting in case of new volume
-            if current_vol < before_vol:
-                before_vol = 0
-
-            if current_vol != before_vol:
-                volumes_changed = True
-
-            # Calculating new volumes in history entry
-            new_volumes = current_vol - before_vol
-            tmp_state["total_volumes"] += new_volumes
-            self.stats[user_ref]["volumes_total"] += new_volumes
-
-        if "chapters" in after:
-            current_ch = after["chapters"]
-            before_ch = before.get("chapters") or 0
-
-            # Reseting in case of new volume
-            if current_ch < before_ch or volumes_changed:
-                before_ch = 0
-
-            # Calculating new chapters in history entry
-            new_chapters = current_ch - before_ch
-            tmp_state["total_chapters"] += new_chapters
-            self.stats[user_ref]["chapters_total"] += new_chapters
+        progress = find_progress(history_entry)
 
         if content_type == "anime":
+            tmp_state["total_episodes"] += progress["episodes"]
             tmp_state["watch_count"] = 1 + tmp_state["rewatches"]
         else:
+            tmp_state["total_volumes"] += progress["volumes"]
+            tmp_state["total_chapters"] += progress["chapters"]
             tmp_state["read_count"] = 1 + tmp_state["rereads"]
+
+        # Time stats leave out days when list was filled in by hand
+        if not backfill:
+            self.stats[user_ref]["volumes_total"] += progress["volumes"]
+            self.stats[user_ref]["chapters_total"] += progress["chapters"]
+
+            # TODO: Calculate separately and handle deletes
+            if content_type == "anime" and content.duration:
+                duration = progress["episodes"] * content.duration
+                self.stats[user_ref]["duration_total"] += duration
+                self.stats[user_ref]["duration_month"][month] += duration
 
     def process_record(self, record, content_type):
         # content_ref = record.content.slug
@@ -429,10 +396,14 @@ class YearStatsGenerator:
         history_entry = record.data
         content = record.content
 
+        backfill = record.id in self.backfill_records
+
         self.init_user(user_ref)
         self.init_content(user_ref, content_ref, content_type, content)
-        self.track_activity_day(user_ref, record.created)
         self.update_record_timestamps(user_ref, record.created)
+
+        if not backfill:
+            self.track_activity_day(user_ref, record.created)
 
         # Counting total
         self.stats[user_ref]["records_total"] += 1
@@ -444,4 +415,5 @@ class YearStatsGenerator:
             content,
             history_entry,
             record.created,
+            backfill,
         )
