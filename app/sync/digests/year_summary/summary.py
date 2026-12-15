@@ -1,0 +1,134 @@
+from app.common.utils import utc_to_kyiv
+from .durations import summarize_time
+from .genres import find_top_genres
+from .activity import find_binges
+from .titles import title_ref
+from .top import find_top
+
+from .constants import (
+    MONTHLY_DISPLAY_LIMIT,
+    TRACKED_STATUSES,
+    SUMMARY_VERSION,
+    CONTENT_TYPES,
+    READING_TYPES,
+    MONTHS,
+)
+
+
+def group_by_type(user):
+    by_type = {content_type: [] for content_type in CONTENT_TYPES.values()}
+
+    for state in user["titles"].values():
+        by_type[state["title"]["content_type"]].append(state)
+
+    return by_type
+
+
+def count_statuses(by_type):
+    return {
+        content_type: {
+            status: sum(1 for state in states if status in state["statuses"])
+            for status in TRACKED_STATUSES
+        }
+        for content_type, states in by_type.items()
+    }
+
+
+def status_ids(by_type):
+    return {
+        content_type: {
+            status: [
+                state["title"]["id"]
+                for state in states
+                if status in state["statuses"]
+            ]
+            for status in TRACKED_STATUSES
+        }
+        for content_type, states in by_type.items()
+    }
+
+
+# Min, max and average of scores set during period
+def summarize_scores(by_type):
+    scores = {}
+
+    for content_type, states in by_type.items():
+        values = [state["score"] for state in states if state["score"]]
+
+        scores[content_type] = {
+            "min": min(values) if values else None,
+            "max": max(values) if values else None,
+            "avg": round(sum(values) / len(values), 2) if values else None,
+        }
+
+    return scores
+
+
+def collect_completed(by_type):
+    completed = {}
+    completed_count = {}
+
+    for content_type, states in by_type.items():
+        completed[content_type] = {month: [] for month in MONTHS}
+        completed_count[content_type] = {month: 0 for month in MONTHS}
+
+        finished = sorted(
+            [state for state in states if state["complete_time"]],
+            key=lambda state: state["complete_time"],
+        )
+
+        for state in finished:
+            month = MONTHS[utc_to_kyiv(state["complete_time"]).month - 1]
+            completed_count[content_type][month] += 1
+
+            if len(completed[content_type][month]) < MONTHLY_DISPLAY_LIMIT:
+                completed[content_type][month].append(
+                    title_ref(state["title"]) | {"date": state["complete_time"]}
+                )
+
+    return completed, completed_count
+
+
+def summarize(user, favourites, genres, title_genres):
+    by_type = group_by_type(user)
+    completed, completed_count = collect_completed(by_type)
+    time = summarize_time(by_type)
+
+    anime_by_month = time.get("anime_by_month", [0] * 12)
+
+    stats = {
+        "version": SUMMARY_VERSION,
+        "first_record": user["first_record"],
+        "last_record": user["last_record"],
+        "records_total": user["records_total"],
+        "top": find_top(by_type, favourites),
+        "genres": find_top_genres(genres, title_genres, status_ids(by_type)),
+        "binges": find_binges(user["titles"].values()),
+        "status": count_statuses(by_type),
+        "score": summarize_scores(by_type),
+        "duration_total": time.get("anime_minutes", 0),
+        "duration_month": dict(zip(MONTHS, anime_by_month)),
+        "chapters_total": sum(
+            sum(state["chapters"] for state in by_type[content_type])
+            for content_type in READING_TYPES
+        ),
+        "volumes_total": sum(
+            sum(state["volumes"] for state in by_type[content_type])
+            for content_type in READING_TYPES
+        ),
+        "completed": completed,
+        "completed_count": completed_count,
+        "comments_count": 0,
+        "comments_percentile": 0,
+        "articles_count": 0,
+        "articles_percentile": 0,
+        "collections_count": 0,
+        "collections_percentile": 0,
+        "edits_count": 0,
+        "edits_percentile": 0,
+    }
+
+    if time:
+        stats["time"] = time
+
+    return stats

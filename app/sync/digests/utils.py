@@ -1,8 +1,7 @@
-from datetime import datetime, timedelta, timezone, date
+from datetime import datetime, timezone, date
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils import utcnow, chunkify
-from itertools import groupby
 from app.models import Digest
 import json
 
@@ -16,30 +15,6 @@ class DateTimeEncoder(json.JSONEncoder):
             midnight = datetime.combine(obj, datetime.min.time(), timezone.utc)
             return int(midnight.timestamp())
         return super().default(obj)
-
-
-def find_consecutive_days(datetimes, min_length=3):
-    sorted_dates = sorted(datetimes)
-
-    dates = [dt.date() for dt in sorted_dates]
-
-    consecutive_groups = []
-    for k, g in groupby(
-        enumerate(dates), lambda x: x[1] - timedelta(days=x[0])
-    ):
-        group = list(g)
-        if len(group) >= min_length:
-            start_date = group[0][1]
-            end_date = group[-1][1]
-            consecutive_groups.append(
-                {
-                    "start_date": start_date,
-                    "end_date": end_date,
-                    "count": len(group),
-                }
-            )
-
-    return consecutive_groups
 
 
 async def save_digests(session: AsyncSession, name: str, digests: dict):

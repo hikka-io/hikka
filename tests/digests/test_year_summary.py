@@ -1,11 +1,14 @@
 from app.models import Anime, Comment, Genre, Manga, WatchHistory
 from app.models.association import genres_anime_association_table
 from app.sync.digests.year_summary import generate_year_summary
+from app.models import WatchDeleteHistory, Digest, Novel
 from app.models.user.history import ReadMangaHistory
+from app.models.user.history import ReadNovelHistory
 from client_requests import request_comments_write
 from client_requests import request_digest
 from app.common.utils import utc_to_kyiv
 from datetime import datetime, timedelta
+from app.models import AnimeFavourite
 from sqlalchemy import insert, select
 from app.utils import utcnow
 from fastapi import status
@@ -249,3 +252,325 @@ async def test_year_summary_backfill(
     # Completions on backfill day are still counted
     assert data["completed_count"]["anime"]["february"] == 3
     assert data["status"]["anime"]["completed"] == 3
+
+
+async def test_year_summary_top_fallback(
+    client,
+    aggregator_anime,
+    create_test_user,
+    get_test_token,
+    test_session,
+):
+    year = utc_to_kyiv(utcnow()).year
+
+    anime_list = list(
+        await test_session.scalars(select(Anime).order_by(Anime.slug.asc()))
+    )
+
+    for anime in anime_list:
+        anime.duration = 24
+
+    # Score, episodes and status of first six titles
+    watch_updates = [
+        (9, 1, "completed"),
+        (4, 12, "completed"),
+        (0, 1, "completed"),
+        (0, 10, "completed"),
+        (0, 5, "completed"),
+        (0, 11, "watching"),
+    ]
+
+    for index, (score, episodes, watch_status) in enumerate(watch_updates):
+        created = datetime(year, 1, 5 + index, 12)
+
+        test_session.add(
+            WatchHistory(
+                user_id=create_test_user.id,
+                target_id=anime_list[index].id,
+                created=created,
+                updated=created,
+                used_logs=[],
+                data={
+                    "before": {},
+                    "after": {
+                        "score": score,
+                        "status": watch_status,
+                        "episodes": episodes,
+                    },
+                },
+            )
+        )
+
+    # Removed favourite doesn't count
+    for index, deleted in [(2, False), (4, True)]:
+        test_session.add(
+            AnimeFavourite(
+                user_id=create_test_user.id,
+                content_id=anime_list[index].id,
+                created=datetime(year, 1, 1),
+                deleted=deleted,
+            )
+        )
+
+    await test_session.commit()
+
+    await generate_year_summary(test_session, year)
+
+    response = await request_digest(
+        client,
+        create_test_user.username,
+        f"year-summary-{year}",
+        get_test_token,
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()["data"]
+
+    # High score first, then unscored favourite, then most watched
+    # Title scored 4 stays out despite most minutes
+    assert [
+        (entry["slug"], entry["reason"], entry["score"], entry["minutes"])
+        for entry in data["top"]["anime"]
+    ] == [
+        (anime_list[0].slug, "score", 9, 24),
+        (anime_list[2].slug, "favourite", None, 24),
+        (anime_list[3].slug, "hours", None, 240),
+    ]
+
+
+def history_entry(model, user, target, created, before=None, after=None):
+    data = {} if after is None else {"before": before or {}, "after": after}
+
+    return model(
+        user_id=user.id,
+        target_id=target.id,
+        created=created,
+        updated=created,
+        used_logs=[],
+        data=data,
+    )
+
+
+async def test_year_summary_list_changes(
+    client,
+    aggregator_anime,
+    create_test_user,
+    get_test_token,
+    test_session,
+):
+    year = utc_to_kyiv(utcnow()).year
+    user = create_test_user
+
+    anime_list = list(
+        await test_session.scalars(select(Anime).order_by(Anime.slug.asc()))
+    )
+
+    for anime in anime_list:
+        anime.duration = 24
+
+    deleted, readded, corrected, scored, unknown = anime_list[:5]
+
+    test_session.add_all(
+        [
+            # Deleted title leaves nothing behind
+            history_entry(
+                WatchHistory,
+                user,
+                deleted,
+                datetime(year, 1, 5, 12),
+                after={"status": "completed", "episodes": 3},
+            ),
+            history_entry(
+                WatchDeleteHistory, user, deleted, datetime(year, 2, 1, 12)
+            ),
+            # Only progress after title came back counts
+            history_entry(
+                WatchHistory,
+                user,
+                readded,
+                datetime(year, 1, 6, 12),
+                after={"status": "completed", "episodes": 2},
+            ),
+            history_entry(
+                WatchDeleteHistory, user, readded, datetime(year, 2, 2, 12)
+            ),
+            history_entry(
+                WatchHistory,
+                user,
+                readded,
+                datetime(year, 3, 3, 12),
+                after={"status": "completed", "episodes": 2},
+            ),
+            # Lowered count is a correction, rewatch starts from new count
+            history_entry(
+                WatchHistory,
+                user,
+                corrected,
+                datetime(year, 4, 5, 12),
+                after={"status": "watching", "episodes": 12},
+            ),
+            history_entry(
+                WatchHistory,
+                user,
+                corrected,
+                datetime(year, 4, 6, 12),
+                before={"episodes": 12},
+                after={"episodes": 10},
+            ),
+            history_entry(
+                WatchHistory,
+                user,
+                corrected,
+                datetime(year, 4, 7, 12),
+                before={"episodes": 10, "rewatches": 0},
+                after={"episodes": 3, "rewatches": 1},
+            ),
+            # Rows without status keep the status title had
+            history_entry(
+                WatchHistory,
+                user,
+                scored,
+                datetime(year, 5, 8, 12),
+                after={"status": "completed", "episodes": 1},
+            ),
+            history_entry(
+                WatchHistory,
+                user,
+                scored,
+                datetime(year, 5, 9, 12),
+                before={"score": 0},
+                after={"score": 8},
+            ),
+            history_entry(
+                WatchHistory,
+                user,
+                unknown,
+                datetime(year, 5, 10, 12),
+                before={"episodes": 1},
+                after={"episodes": 2},
+            ),
+        ]
+    )
+
+    await test_session.commit()
+
+    await generate_year_summary(test_session, year)
+
+    response = await request_digest(
+        client, user.username, f"year-summary-{year}", get_test_token
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()["data"]
+
+    assert data["status"]["anime"] == {
+        "completed": 2,
+        "planned": 0,
+        "dropped": 0,
+    }
+
+    assert data["completed_count"]["anime"]["january"] == 0
+    assert data["completed_count"]["anime"]["march"] == 1
+    assert data["completed"]["anime"]["march"][0]["slug"] == readded.slug
+
+    # Re-added 2, corrected 12 + 3, scored 1, unknown 1
+    assert data["time"]["episodes"] == 19
+    assert data["time"]["anime_minutes"] == 19 * 24
+    assert data["time"]["anime_by_month"][:5] == [0, 0, 48, 360, 48]
+    assert data["duration_total"] == 19 * 24
+
+
+async def test_year_summary_reading_and_batches(
+    monkeypatch,
+    client,
+    aggregator_anime,
+    aggregator_manga,
+    aggregator_novel,
+    create_test_user,
+    create_dummy_user,
+    get_test_token,
+    test_session,
+):
+    year = utc_to_kyiv(utcnow()).year
+    user = create_test_user
+
+    anime = await test_session.scalar(select(Anime).order_by(Anime.slug.asc()))
+    manga = await test_session.scalar(select(Manga).order_by(Manga.slug.asc()))
+    novel = await test_session.scalar(select(Novel).order_by(Novel.slug.asc()))
+
+    anime.duration = 24
+
+    test_session.add_all(
+        [
+            history_entry(
+                ReadMangaHistory,
+                user,
+                manga,
+                datetime(year, 1, 5, 12),
+                after={"status": "reading", "chapters": 10},
+            ),
+            # Volume without chapters falls back to volume minutes
+            history_entry(
+                ReadNovelHistory,
+                user,
+                novel,
+                datetime(year, 1, 6, 12),
+                after={"status": "reading", "volumes": 1},
+            ),
+            history_entry(
+                ReadNovelHistory,
+                user,
+                novel,
+                datetime(year, 2, 7, 12),
+                before={"chapters": 0},
+                after={"chapters": 4},
+            ),
+            history_entry(
+                WatchHistory,
+                create_dummy_user,
+                anime,
+                datetime(year, 1, 8, 12),
+                after={"status": "watching", "episodes": 5},
+            ),
+        ]
+    )
+
+    await test_session.commit()
+
+    # Every reader in own batch must not leak into another one
+    monkeypatch.setattr("app.sync.digests.year_summary.generator.BATCH_SIZE", 1)
+
+    await generate_year_summary(test_session, year)
+
+    response = await request_digest(
+        client, user.username, f"year-summary-{year}", get_test_token
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    data = response.json()["data"]
+
+    assert data["time"] == {
+        "reading_minutes": {"manga": 10 * 5, "novel": 240 + 4 * 10},
+        "reading_by_month": {
+            "manga": [50] + [0] * 11,
+            "novel": [240, 40] + [0] * 10,
+        },
+        "chapters": {"manga": 10, "novel": 4},
+        "volumes": {"manga": 0, "novel": 1},
+    }
+
+    assert data["chapters_total"] == 14
+    assert data["duration_total"] == 0
+
+    dummy_digest = await test_session.scalar(
+        select(Digest).filter(
+            Digest.user_id == create_dummy_user.id,
+            Digest.name == f"year-summary-{year}",
+        )
+    )
+
+    assert dummy_digest.data["time"] == {
+        "anime_minutes": 5 * 24,
+        "anime_by_month": [120] + [0] * 11,
+        "episodes": 5,
+    }
