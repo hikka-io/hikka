@@ -26,11 +26,14 @@ def new_title(title):
         "status": None,
         "statuses": set(),
         "score": None,
+        "first_time": None,
         "complete_time": None,
         "minutes": 0,
         "months": [0] * 12,
         "days": Counter(),
         "episodes": 0,
+        "episodes_from": None,
+        "episodes_to": None,
         "chapters": 0,
         "volumes": 0,
     }
@@ -75,6 +78,9 @@ def apply_entry(state, entry, backfill):
     after = entry.data["after"]
     status = after.get("status")
 
+    if state["first_time"] is None:
+        state["first_time"] = entry.created
+
     # Rows without status keep the one title already had
     if status is not None:
         # Only first completion counts, rewatches don't repeat it
@@ -105,6 +111,15 @@ def apply_entry(state, entry, backfill):
 
     for field in PROGRESS_FIELDS:
         state[field] += progress[field]
+
+    # Rewatch starts range from first episode
+    if progress["episodes"]:
+        if state["episodes_from"] is None:
+            state["episodes_from"] = (
+                after["episodes"] - progress["episodes"] + 1
+            )
+
+        state["episodes_to"] = after["episodes"]
 
     state["minutes"] += minutes
     state["months"][local.month - 1] += minutes

@@ -338,19 +338,6 @@ async def test_year_summary_top_fallback(
     ]
 
 
-def history_entry(model, user, target, created, before=None, after=None):
-    data = {} if after is None else {"before": before or {}, "after": after}
-
-    return model(
-        user_id=user.id,
-        target_id=target.id,
-        created=created,
-        updated=created,
-        used_logs=[],
-        data=data,
-    )
-
-
 async def test_year_summary_list_changes(
     client,
     aggregator_anime,
@@ -373,28 +360,28 @@ async def test_year_summary_list_changes(
     test_session.add_all(
         [
             # Deleted title leaves nothing behind
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 deleted,
                 datetime(year, 1, 5, 12),
                 after={"status": "completed", "episodes": 3},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchDeleteHistory, user, deleted, datetime(year, 2, 1, 12)
             ),
             # Only progress after title came back counts
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 readded,
                 datetime(year, 1, 6, 12),
                 after={"status": "completed", "episodes": 2},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchDeleteHistory, user, readded, datetime(year, 2, 2, 12)
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 readded,
@@ -402,14 +389,14 @@ async def test_year_summary_list_changes(
                 after={"status": "completed", "episodes": 2},
             ),
             # Lowered count is a correction, rewatch starts from new count
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 corrected,
                 datetime(year, 4, 5, 12),
                 after={"status": "watching", "episodes": 12},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 corrected,
@@ -417,7 +404,7 @@ async def test_year_summary_list_changes(
                 before={"episodes": 12},
                 after={"episodes": 10},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 corrected,
@@ -426,14 +413,14 @@ async def test_year_summary_list_changes(
                 after={"episodes": 3, "rewatches": 1},
             ),
             # Rows without status keep the status title had
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 scored,
                 datetime(year, 5, 8, 12),
                 after={"status": "completed", "episodes": 1},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 scored,
@@ -441,7 +428,7 @@ async def test_year_summary_list_changes(
                 before={"score": 0},
                 after={"score": 8},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 user,
                 unknown,
@@ -502,7 +489,7 @@ async def test_year_summary_reading_and_batches(
 
     test_session.add_all(
         [
-            history_entry(
+            helpers.history_entry(
                 ReadMangaHistory,
                 user,
                 manga,
@@ -510,14 +497,14 @@ async def test_year_summary_reading_and_batches(
                 after={"status": "reading", "chapters": 10},
             ),
             # Volume without chapters falls back to volume minutes
-            history_entry(
+            helpers.history_entry(
                 ReadNovelHistory,
                 user,
                 novel,
                 datetime(year, 1, 6, 12),
                 after={"status": "reading", "volumes": 1},
             ),
-            history_entry(
+            helpers.history_entry(
                 ReadNovelHistory,
                 user,
                 novel,
@@ -525,7 +512,7 @@ async def test_year_summary_reading_and_batches(
                 before={"chapters": 0},
                 after={"chapters": 4},
             ),
-            history_entry(
+            helpers.history_entry(
                 WatchHistory,
                 create_dummy_user,
                 anime,

@@ -1,17 +1,30 @@
+from app.models import Anime, Manga, Novel, Company, CompanyAnime
+from .constants import CONTENT_TYPES, NATIVE_SCORE_MIN_VOTES
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import Anime, Manga, Novel
-from .constants import CONTENT_TYPES
+from sqlalchemy.orm import joinedload, lazyload
 from app.utils import chunkify
 from sqlalchemy import select
+from app import constants
 
 content_models = {"anime": Anime, "manga": Manga, "novel": Novel}
 
 # Keeps id lists under asyncpg parameter limit
 ids_chunk_size = 5000
 
+ref_keys = [
+    "content_type",
+    "slug",
+    "title_ua",
+    "title_en",
+    "title_ja",
+    "title_original",
+    "image",
+]
+
 
 def title_info(content_type, content):
     original_key = "title_ja" if content_type == "anime" else "title_original"
+    anime = content_type == "anime"
 
     return {
         "id": content.id,
@@ -21,19 +34,72 @@ def title_info(content_type, content):
         "title_en": content.title_en,
         original_key: getattr(content, original_key),
         "image": content.image,
-        "duration": content.duration if content_type == "anime" else None,
+        "media_type": content.media_type,
+        "year": content.year,
+        "start_date": content.start_date,
+        "franchise_id": content.franchise_id,
+        "duration": content.duration if anime else None,
+        "source": content.source if anime else None,
         "score": content.score,
         "scored_by": content.scored_by,
+        "native_score": content.native_score,
+        "native_scored_by": content.native_scored_by,
     }
 
 
 # Compact title reference stored in digest
 def title_ref(title):
+    return {key: title[key] for key in ref_keys if key in title}
+
+
+def community_score(title):
+    if (title["native_scored_by"] or 0) >= NATIVE_SCORE_MIN_VOTES:
+        return title["native_score"]
+
+    return title["score"] or None
+
+
+# Openings with Spotify link go first
+def find_opening(ost):
+    openings = sorted(
+        [
+            entry
+            for entry in ost or []
+            if entry.get("ost_type") == constants.OST_OPENING
+        ],
+        key=lambda entry: (not entry.get("spotify"), entry.get("index") or 0),
+    )
+
+    if not openings:
+        return None
+
     return {
-        key: value
-        for key, value in title.items()
-        if key not in ["id", "duration", "score", "scored_by"]
+        "title": openings[0].get("title"),
+        "author": openings[0].get("author"),
+        "spotify": openings[0].get("spotify"),
     }
+
+
+async def fetch_studios(session: AsyncSession, anime_ids):
+    studios = {}
+
+    for ids_chunk in chunkify(anime_ids, ids_chunk_size):
+        result = await session.execute(
+            select(CompanyAnime.anime_id, Company.slug, Company.name)
+            .join(Company, Company.id == CompanyAnime.company_id)
+            .filter(
+                CompanyAnime.type == constants.COMPANY_ANIME_STUDIO,
+                CompanyAnime.anime_id.in_(ids_chunk),
+            )
+            .order_by(Company.slug.asc())
+        )
+
+        for entry in result:
+            studios.setdefault(str(entry.anime_id), []).append(
+                {"slug": entry.slug, "name": entry.name}
+            )
+
+    return studios
 
 
 # Every title from history, by content type and string id
@@ -51,12 +117,22 @@ async def fetch_titles(session: AsyncSession, history):
     for content_type, model in content_models.items():
         for ids_chunk in chunkify(list(ids[content_type]), ids_chunk_size):
             result = await session.scalars(
-                select(model).filter(model.id.in_(ids_chunk))
+                select(model)
+                .filter(model.id.in_(ids_chunk))
+                .options(lazyload("*"), joinedload(model.image_relation))
             )
 
             for content in result:
-                titles[content_type][str(content.id)] = title_info(
-                    content_type, content
-                )
+                title = title_info(content_type, content)
+
+                if content_type == "anime":
+                    title["opening"] = find_opening(content.ost)
+
+                titles[content_type][str(content.id)] = title
+
+    studios = await fetch_studios(session, list(ids["anime"]))
+
+    for content_ref, title in titles["anime"].items():
+        title["studios"] = studios.get(content_ref, [])
 
     return titles

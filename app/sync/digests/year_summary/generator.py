@@ -1,14 +1,18 @@
+from .franchises import fetch_franchise_parts, completed_franchises
 from .constants import CONTENT_TYPES, DELETE_TYPES, BATCH_SIZE
 from .genres import fetch_genres, fetch_title_genres
 from sqlalchemy.ext.asyncio import AsyncSession
 from .contributions import fetch_contributions
 from .backfill import find_backfill_records
+from app.common.utils import utc_to_kyiv
 from .favourites import fetch_favourites
+from app.models import History, User
 from .replay import replay_history
+from .reading import fetch_authors
 from .titles import fetch_titles
+from .lists import fetch_lists
 from .summary import summarize
 from app.utils import chunkify
-from app.models import History
 from datetime import datetime
 from sqlalchemy import select
 
@@ -21,15 +25,18 @@ class YearStatsGenerator:
         self.stats = {}
 
     async def calculate(self):
-        genres = await fetch_genres(self.session)
-        title_genres = await fetch_title_genres(
-            self.session, self.start, self.end
-        )
+        context = {
+            "genres": await fetch_genres(self.session),
+            "title_genres": await fetch_title_genres(
+                self.session, self.start, self.end
+            ),
+            "year_start": utc_to_kyiv(self.start).date(),
+        }
 
         user_ids = await self.fetch_user_ids()
 
         for batch in chunkify(user_ids, BATCH_SIZE):
-            await self.process_batch(batch, genres, title_genres)
+            await self.process_batch(batch, context)
 
         contributions = await fetch_contributions(
             self.session, self.start, self.end
@@ -80,18 +87,46 @@ class YearStatsGenerator:
 
         return list(result)
 
-    async def process_batch(self, user_ids, genres, title_genres):
+    async def fetch_since(self, user_ids):
+        result = await self.session.execute(
+            select(User.id, User.created).filter(User.id.in_(user_ids))
+        )
+
+        return {str(entry.id): entry.created for entry in result}
+
+    async def process_batch(self, user_ids, context):
         history = await self.fetch_history(user_ids)
         titles = await fetch_titles(self.session, history)
         backfill = find_backfill_records(history, titles)
+        users = replay_history(history, titles, backfill)
 
         favourites = await fetch_favourites(
             self.session, user_ids, self.start, self.end
         )
 
-        users = replay_history(history, titles, backfill)
+        lists = await fetch_lists(self.session, user_ids)
+        since = await self.fetch_since(user_ids)
+        authors, persons = await fetch_authors(self.session, titles)
+
+        parts = await fetch_franchise_parts(
+            self.session, completed_franchises(users)
+        )
+
+        batch_context = context | {
+            "authors": authors,
+            "persons": persons,
+            "parts": parts,
+        }
 
         for user_ref, user in users.items():
-            self.stats[user_ref] = summarize(
-                user, favourites.get(user_ref, {}), genres, title_genres
+            stats = summarize(
+                user,
+                lists.get(user_ref, {}),
+                favourites.get(user_ref, {}),
+                batch_context,
             )
+
+            if since.get(user_ref):
+                stats["user"] = {"since": since[user_ref]}
+
+            self.stats[user_ref] = stats

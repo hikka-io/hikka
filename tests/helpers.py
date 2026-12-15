@@ -168,3 +168,17 @@ async def run_pipeline(session: AsyncSession) -> int:
     assert errors == [], errors
 
     return processed
+
+
+# History row as pipeline writes it, delete rows carry no data
+def history_entry(model, user, target, created, before=None, after=None):
+    data = {} if after is None else {"before": before or {}, "after": after}
+
+    return model(
+        user_id=user.id,
+        target_id=target.id,
+        created=created,
+        updated=created,
+        used_logs=[],
+        data=data,
+    )

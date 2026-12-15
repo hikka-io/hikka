@@ -1,0 +1,79 @@
+from .constants import TOP_MIN_SCORE, PERFECT_SCORE
+from .titles import title_ref, community_score
+from .lists import list_score, list_status
+
+
+# How far user score is above community, unknown community counts as none
+def community_gap(title, score):
+    community = community_score(title)
+    return score - community if community else 0
+
+
+# Highest score, most above community among equal scores, then earliest
+def find_title_of_year(states, user_list):
+    completed = [
+        (state, list_score(user_list, state))
+        for state in states
+        if state["complete_time"]
+    ]
+
+    candidates = [entry for entry in completed if entry[1] >= TOP_MIN_SCORE]
+
+    if not candidates:
+        return None
+
+    state, score = min(
+        candidates,
+        key=lambda entry: (
+            -entry[1],
+            -community_gap(entry[0]["title"], entry[1]),
+            entry[0]["complete_time"],
+        ),
+    )
+
+    community = community_score(state["title"])
+
+    title_of_year = {
+        "title": title_ref(state["title"]),
+        "score": score,
+        "community": round(community, 2) if community else None,
+        "completed_at": state["complete_time"],
+        "tens": sum(1 for _, value in completed if value == PERFECT_SCORE),
+    }
+
+    if state["title"].get("opening"):
+        title_of_year["opening"] = state["title"]["opening"]
+
+    return title_of_year
+
+
+# Anime with most watching time in year
+def find_most_watched(states, user_list):
+    watched = [state for state in states if state["minutes"] > 0]
+
+    if not watched:
+        return None
+
+    state = min(
+        watched, key=lambda entry: (-entry["minutes"], entry["first_time"])
+    )
+
+    # Range is shown only when it matches watched episodes
+    episodes_from = state["episodes_from"]
+    episodes_to = state["episodes_to"]
+
+    if (
+        episodes_from is None
+        or episodes_to is None
+        or episodes_to - episodes_from + 1 != state["episodes"]
+    ):
+        episodes_from = episodes_to = None
+
+    return {
+        "title": title_ref(state["title"]),
+        "minutes": state["minutes"],
+        "episodes": state["episodes"],
+        "episodes_from": episodes_from,
+        "episodes_to": episodes_to,
+        "status": list_status(user_list, state),
+    }

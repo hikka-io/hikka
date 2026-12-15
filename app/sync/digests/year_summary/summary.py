@@ -1,7 +1,11 @@
+from .highlights import find_title_of_year, find_most_watched
+from .activity import find_binges, summarize_activity
 from app.common.utils import utc_to_kyiv
+from .reading import summarize_reading
 from .durations import summarize_time
 from .genres import find_top_genres
-from .activity import find_binges
+from .taste import summarize_taste
+from .lists import count_planned
 from .titles import title_ref
 from .top import find_top
 
@@ -89,7 +93,11 @@ def collect_completed(by_type):
     return completed, completed_count
 
 
-def summarize(user, favourites, genres, title_genres):
+def summarize(user, user_list, favourites, context):
+    genres = context["genres"]
+    title_genres = context["title_genres"]
+    states = list(user["titles"].values())
+
     by_type = group_by_type(user)
     completed, completed_count = collect_completed(by_type)
     time = summarize_time(by_type)
@@ -103,7 +111,7 @@ def summarize(user, favourites, genres, title_genres):
         "records_total": user["records_total"],
         "top": find_top(by_type, favourites),
         "genres": find_top_genres(genres, title_genres, status_ids(by_type)),
-        "binges": find_binges(user["titles"].values()),
+        "binges": find_binges(states),
         "status": count_statuses(by_type),
         "score": summarize_scores(by_type),
         "duration_total": time.get("anime_minutes", 0),
@@ -128,7 +136,23 @@ def summarize(user, favourites, genres, title_genres):
         "edits_percentile": 0,
     }
 
-    if time:
-        stats["time"] = time
+    blocks = {
+        "activity": summarize_activity(
+            states, user_list, context["year_start"]
+        ),
+        "time": time,
+        "reading": summarize_reading(
+            by_type, user_list, context["authors"], context["persons"]
+        ),
+        "taste": summarize_taste(
+            states, user_list, genres, title_genres, context["parts"]
+        ),
+        "title_of_year": find_title_of_year(states, user_list),
+        "most_watched": find_most_watched(by_type["anime"], user_list),
+        "planned": count_planned(user_list),
+    }
+
+    # Page leaves out sections without block
+    stats.update({key: value for key, value in blocks.items() if value})
 
     return stats

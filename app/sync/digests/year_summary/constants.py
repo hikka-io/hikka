@@ -53,6 +53,53 @@ MIN_GENRE_OCCURENCES = 3
 # Shortest run of active days counted as binge
 MIN_BINGE_DAYS = 3
 
+# Fewer Hikka votes than this fall back to aggregator score
+NATIVE_SCORE_MIN_VOTES = 50
+
+# Highest score in title list counted as perfect
+PERFECT_SCORE = 10
+
+# Author roles in order they are shown
+AUTHOR_ROLES = ["story", "art"]
+
+CROSSOVERS_LIMIT = 20
+
+# Manga and novels with most chapters shown, counts cover the rest
+READING_TITLES_LIMIT = 20
+
+STUDIOS_LIMIT = 4
+
+# Anime sources grouped into labels shown on page
+SOURCE_LABELS = {
+    constants.SOURCE_4_KOMA_MANGA: "manga",
+    constants.SOURCE_DIGITAL_MANGA: "web_manga",
+    constants.SOURCE_LIGHT_NOVEL: "light_novel",
+    constants.SOURCE_WEB_MANGA: "web_manga",
+    constants.SOURCE_ORIGINAL: "original",
+    constants.SOURCE_MANGA: "manga",
+    constants.SOURCE_NOVEL: "novel",
+    constants.SOURCE_BOOK: "novel",
+}
+
+SOURCE_OTHER = "other"
+
+FRANCHISES_LIMIT = 5
+
+# Long franchises keep parts from user's list first
+FRANCHISE_PARTS_LIMIT = 40
+
+# Anime of these types are never counted as franchise parts
+FRANCHISE_SKIP_MEDIA_TYPES = [
+    constants.MEDIA_TYPE_SPECIAL,
+    constants.MEDIA_TYPE_MUSIC,
+]
+
+# Franchise part completed this year, earlier, in list or not in list
+PART_NEW = "n"
+PART_EARLIER = "e"
+PART_LISTED = "h"
+PART_OUTSIDE = "o"
+
 # List of months because why not
 MONTHS = [
     "january",
