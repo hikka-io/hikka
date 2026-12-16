@@ -1,4 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from difflib import SequenceMatcher
 from sqlalchemy import select, func
 from datetime import datetime
 from app import constants
@@ -9,6 +10,11 @@ from app.models import (
     Comment,
     History,
     Edit,
+)
+
+from .constants import (
+    DESCRIPTION_FIELDS,
+    TRANSLATION_SUFFIX,
 )
 
 
@@ -133,6 +139,7 @@ async def fetch_contributions(
         .filter(
             Edit.author_id.in_(user_ids_subquery),
             Edit.status == constants.EDIT_ACCEPTED,
+            Edit.system_edit == False,  # noqa: E712
             Edit.created >= start,
             Edit.created < end,
         )
@@ -148,3 +155,117 @@ async def fetch_contributions(
         )
 
     return contributions
+
+
+# Edits people wrote in year, system edits are left out
+async def fetch_edits(
+    session: AsyncSession, user_ids, start: datetime, end: datetime
+):
+    result = await session.execute(
+        select(
+            Edit.content_preview,
+            Edit.content_type,
+            Edit.content_id,
+            Edit.author_id,
+            Edit.edit_id,
+            Edit.status,
+            Edit.before,
+            Edit.after,
+        )
+        .filter(
+            Edit.author_id.in_(user_ids),
+            Edit.system_edit == False,  # noqa: E712
+            Edit.hidden == False,  # noqa: E712
+            Edit.created >= start,
+            Edit.created < end,
+        )
+        .order_by(Edit.created.asc(), Edit.edit_id.asc())
+    )
+
+    edits = {}
+
+    for entry in result:
+        edits.setdefault(str(entry.author_id), []).append(entry)
+
+    return edits
+
+
+def is_translation(edit):
+    before = edit.before or {}
+
+    return any(
+        key.endswith(TRANSLATION_SUFFIX) and value and not before.get(key)
+        for key, value in edit.after.items()
+    )
+
+
+# Characters of words that differ between two texts
+def changed_characters(before, after):
+    old_words = (before or "").split()
+    new_words = (after or "").split()
+    changed = 0
+
+    matcher = SequenceMatcher(None, old_words, new_words, autojunk=False)
+
+    for tag, old_start, old_end, new_start, new_end in matcher.get_opcodes():
+        if tag != "equal":
+            changed += max(
+                sum(len(word) for word in old_words[old_start:old_end]),
+                sum(len(word) for word in new_words[new_start:new_end]),
+            )
+
+    return changed
+
+
+# Accepted edit with most characters changed in description
+def find_featured_edit(accepted):
+    featured = None
+    featured_changed = 0
+
+    for edit in accepted:
+        before = edit.before or {}
+
+        for field in DESCRIPTION_FIELDS:
+            if field not in edit.after:
+                continue
+
+            changed = changed_characters(before.get(field), edit.after[field])
+
+            if changed > featured_changed:
+                featured_changed = changed
+                featured = {
+                    "edit_id": edit.edit_id,
+                    "content": {"content_type": edit.content_type}
+                    | edit.content_preview,
+                    "field": field,
+                    "before": before.get(field),
+                    "after": edit.after[field],
+                    "status": edit.status,
+                }
+
+    return featured
+
+
+def summarize_contrib(edits):
+    if not edits:
+        return {}
+
+    accepted = [
+        edit for edit in edits if edit.status == constants.EDIT_ACCEPTED
+    ]
+
+    contrib = {
+        "edits": {
+            "total": len(edits),
+            "accepted": len(accepted),
+            "translations": sum(1 for edit in accepted if is_translation(edit)),
+            "pages": len(
+                {(edit.content_type, edit.content_id) for edit in edits}
+            ),
+        }
+    }
+
+    if featured := find_featured_edit(accepted):
+        contrib["featured_edit"] = featured
+
+    return contrib

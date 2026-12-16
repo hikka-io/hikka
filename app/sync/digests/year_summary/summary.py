@@ -1,9 +1,12 @@
 from .activity import find_binges, summarize_activity, summarize_rhythm
 from .highlights import find_title_of_year, find_most_watched
+from .scores import find_changed_scores, summarize_scores
+from .contributions import summarize_contrib
+from .community import summarize_community
 from app.common.utils import utc_to_kyiv
+from .reviews import summarize_reviews
 from .reading import summarize_reading
 from .durations import summarize_time
-from .scores import summarize_scores
 from .genres import find_top_genres
 from .taste import summarize_taste
 from .lists import count_planned
@@ -139,6 +142,7 @@ def summarize(user, context):
     }
 
     rhythm = summarize_rhythm(user["log_hours"], user["backfill_days"])
+    changed_scores = find_changed_scores(user, user["score_changes"])
 
     blocks = {
         "activity": summarize_activity(
@@ -151,9 +155,12 @@ def summarize(user, context):
         "taste": summarize_taste(
             states, user_list, genres, title_genres, context["parts"]
         ),
-        "scores": summarize_scores(user, user_list, user["score_changes"]),
+        "scores": summarize_scores(user, user_list, changed_scores),
         "title_of_year": find_title_of_year(states, user_list),
         "most_watched": find_most_watched(by_type["anime"], user_list),
+        "community": summarize_community(user),
+        "contrib": summarize_contrib(user["edits"]),
+        "reviews": summarize_reviews(user["reviews"], changed_scores),
         "planned": count_planned(user_list),
     }
 

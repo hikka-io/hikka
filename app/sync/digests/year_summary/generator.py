@@ -1,15 +1,16 @@
 from .franchises import fetch_franchise_parts, completed_franchises
 from .backfill import find_backfill_records, find_backfill_days
 from .constants import CONTENT_TYPES, DELETE_TYPES, BATCH_SIZE
+from .contributions import fetch_contributions, fetch_edits
 from .genres import fetch_genres, fetch_title_genres
 from sqlalchemy.ext.asyncio import AsyncSession
-from .contributions import fetch_contributions
-from .scores import fetch_score_changes
-from .activity import fetch_log_hours
 from app.common.utils import utc_to_kyiv
 from .favourites import fetch_favourites
+from .scores import fetch_score_changes
+from .activity import fetch_log_hours
 from app.models import History, User
 from .replay import replay_history
+from .reviews import fetch_reviews
 from .reading import fetch_authors
 from .titles import fetch_titles
 from .lists import fetch_lists
@@ -17,6 +18,14 @@ from .summary import summarize
 from app.utils import chunkify
 from datetime import datetime
 from sqlalchemy import select
+
+from .community import (
+    fetch_votes_received,
+    fetch_top_comments,
+    fetch_votes_given,
+    fetch_partners,
+    fetch_follows,
+)
 
 
 class YearStatsGenerator:
@@ -123,6 +132,32 @@ class YearStatsGenerator:
             self.session, completed_franchises(users)
         )
 
+        comments = await fetch_top_comments(
+            self.session, user_ids, self.start, self.end
+        )
+
+        votes_received = await fetch_votes_received(
+            self.session, user_ids, self.start, self.end
+        )
+
+        votes_given = await fetch_votes_given(
+            self.session, user_ids, self.start, self.end
+        )
+
+        follows = await fetch_follows(
+            self.session, user_ids, self.start, self.end
+        )
+
+        partners = await fetch_partners(
+            self.session, user_ids, self.start, self.end
+        )
+
+        edits = await fetch_edits(self.session, user_ids, self.start, self.end)
+
+        reviews = await fetch_reviews(
+            self.session, user_ids, self.start, self.end
+        )
+
         batch_context = context | {
             "authors": authors,
             "persons": persons,
@@ -135,6 +170,13 @@ class YearStatsGenerator:
             user["log_hours"] = log_hours.get(user_ref, [])
             user["score_changes"] = score_changes.get(user_ref, [])
             user["backfill_days"] = backfill_days.get(user_ref, set())
+            user["comment"] = comments.get(user_ref)
+            user["votes_received"] = votes_received.get(user_ref, [0] * 12)
+            user["votes_given"] = votes_given.get(user_ref, 0)
+            user["follows"] = follows.get(user_ref)
+            user["partners"] = partners.get(user_ref, [])
+            user["edits"] = edits.get(user_ref, [])
+            user["reviews"] = reviews.get(user_ref, [])
 
             stats = summarize(user, batch_context)
 

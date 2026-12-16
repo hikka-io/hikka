@@ -78,6 +78,20 @@ SCORE_CARDS_LIMIT = 3
 # Biggest score changes shown, count covers the rest
 CHANGED_SCORES_LIMIT = 20
 
+# Reply partners shown, most replies first
+PARTNERS_LIMIT = 3
+
+# Accepted edit filling empty field with this suffix is translation
+TRANSLATION_SUFFIX = "_ua"
+
+# Featured edit is picked by characters changed in these fields
+DESCRIPTION_FIELDS = ["synopsis_ua", "synopsis_en", "description_ua"]
+
+# Review verdicts in order they are shown
+REVIEW_VERDICTS = ["yes", "maybe", "no"]
+
+RECOMMENDED = "yes"
+
 # Highest score in title list counted as perfect
 PERFECT_SCORE = 10
 

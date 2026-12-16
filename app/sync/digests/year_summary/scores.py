@@ -81,7 +81,11 @@ def find_changed_scores(user, score_changes):
         entry["new"] = change["new"]
         entry["at"] = change["at"]
 
-    return [entry for entry in changed.values() if entry["old"] != entry["new"]]
+    return {
+        title_key: entry
+        for title_key, entry in changed.items()
+        if entry["old"] != entry["new"]
+    }
 
 
 # Scored titles completed in year, in completion order
@@ -115,7 +119,7 @@ def score_gap(card):
     return card["user"] - card["community"]
 
 
-def summarize_scores(user, user_list, score_changes):
+def summarize_scores(user, user_list, changed_scores):
     scores = {}
 
     cards = score_cards(list(user["titles"].values()), user_list)
@@ -150,7 +154,7 @@ def summarize_scores(user, user_list, score_changes):
             scores["generous"] = generous[:SCORE_CARDS_LIMIT]
 
     changed = sorted(
-        find_changed_scores(user, score_changes),
+        changed_scores.values(),
         key=lambda entry: (-abs(entry["new"] - entry["old"]), entry["at"]),
     )
 
