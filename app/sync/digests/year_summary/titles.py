@@ -52,11 +52,25 @@ def title_ref(title):
     return {key: title[key] for key in ref_keys if key in title}
 
 
+def native_score_used(title):
+    return (title["native_scored_by"] or 0) >= NATIVE_SCORE_MIN_VOTES
+
+
 def community_score(title):
-    if (title["native_scored_by"] or 0) >= NATIVE_SCORE_MIN_VOTES:
+    if native_score_used(title):
         return title["native_score"]
 
     return title["score"] or None
+
+
+# Page shows Hikka label only next to native score
+def community_fields(title):
+    community = community_score(title)
+
+    return {
+        "community": round(community, 2) if community else None,
+        "native": bool(community) and native_score_used(title),
+    }
 
 
 # Openings with Spotify link go first

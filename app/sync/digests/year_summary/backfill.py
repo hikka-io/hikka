@@ -32,3 +32,16 @@ def find_backfill_records(history, titles):
         if minutes > BACKFILL_DAY_LIMIT
         for record_id in day_records[day]
     }
+
+
+# Kyiv days of backfill records by user
+def find_backfill_days(history, backfill):
+    days = {}
+
+    for entry in history:
+        if entry.id in backfill:
+            days.setdefault(str(entry.user_id), set()).add(
+                utc_to_kyiv(entry.created).date()
+            )
+
+    return days

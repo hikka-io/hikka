@@ -1,5 +1,5 @@
 from .constants import TOP_MIN_SCORE, PERFECT_SCORE
-from .titles import title_ref, community_score
+from .titles import title_ref, community_score, community_fields
 from .lists import list_score, list_status
 
 
@@ -31,15 +31,12 @@ def find_title_of_year(states, user_list):
         ),
     )
 
-    community = community_score(state["title"])
-
     title_of_year = {
         "title": title_ref(state["title"]),
         "score": score,
-        "community": round(community, 2) if community else None,
         "completed_at": state["complete_time"],
         "tens": sum(1 for _, value in completed if value == PERFECT_SCORE),
-    }
+    } | community_fields(state["title"])
 
     if state["title"].get("opening"):
         title_of_year["opening"] = state["title"]["opening"]

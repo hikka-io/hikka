@@ -1,8 +1,17 @@
-from .constants import MIN_BINGE_DAYS, READING_TYPES
-from datetime import timedelta, date
+from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import timedelta, datetime, date
+from sqlalchemy import select, func
 from collections import Counter
 from .lists import list_score
 from .titles import title_ref
+from app.models import Log
+
+from .constants import (
+    ACTIVITY_LOG_TYPES,
+    MIN_BINGE_DAYS,
+    READING_TYPES,
+    NIGHT_HOURS,
+)
 
 
 # Runs of consecutive active Kyiv days
@@ -60,9 +69,57 @@ def find_notes(states, user_list):
     return notes
 
 
+# List actions per Kyiv hour, logs keep exact time unlike history
+async def fetch_log_hours(
+    session: AsyncSession, user_ids, start: datetime, end: datetime
+):
+    hour = func.date_trunc(
+        "hour",
+        func.timezone("Europe/Kyiv", func.timezone("UTC", Log.created)),
+    ).label("hour")
+
+    result = await session.execute(
+        select(Log.user_id, hour, func.count(Log.id).label("count"))
+        .filter(
+            Log.user_id.in_(user_ids),
+            Log.created >= start,
+            Log.created < end,
+            Log.log_type.in_(ACTIVITY_LOG_TYPES),
+        )
+        .group_by(Log.user_id, hour)
+    )
+
+    log_hours = {}
+
+    for entry in result:
+        log_hours.setdefault(str(entry.user_id), []).append(
+            (entry.hour, entry.count)
+        )
+
+    return log_hours
+
+
+# Weekday and hour grid starting on Monday, backfill days are left out
+def summarize_rhythm(log_hours, backfill_days):
+    heatmap = [[0] * 24 for _ in range(7)]
+
+    for hour, count in log_hours:
+        if hour.date() not in backfill_days:
+            heatmap[hour.weekday()][hour.hour] += count
+
+    total = sum(sum(row) for row in heatmap)
+
+    if not total:
+        return {}
+
+    night = sum(row[hour] for row in heatmap for hour in NIGHT_HOURS)
+
+    return {"heatmap": heatmap, "night_share": round(night / total, 3)}
+
+
 # Activity per Kyiv day of year, backfill days are left out
-def summarize_activity(states, user_list, year_start):
-    activity = {}
+def summarize_activity(states, user_list, year_start, rhythm):
+    activity = dict(rhythm)
 
     counter = Counter()
 

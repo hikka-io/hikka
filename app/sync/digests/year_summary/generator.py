@@ -1,9 +1,11 @@
 from .franchises import fetch_franchise_parts, completed_franchises
+from .backfill import find_backfill_records, find_backfill_days
 from .constants import CONTENT_TYPES, DELETE_TYPES, BATCH_SIZE
 from .genres import fetch_genres, fetch_title_genres
 from sqlalchemy.ext.asyncio import AsyncSession
 from .contributions import fetch_contributions
-from .backfill import find_backfill_records
+from .scores import fetch_score_changes
+from .activity import fetch_log_hours
 from app.common.utils import utc_to_kyiv
 from .favourites import fetch_favourites
 from app.models import History, User
@@ -107,6 +109,15 @@ class YearStatsGenerator:
         lists = await fetch_lists(self.session, user_ids)
         since = await self.fetch_since(user_ids)
         authors, persons = await fetch_authors(self.session, titles)
+        backfill_days = find_backfill_days(history, backfill)
+
+        log_hours = await fetch_log_hours(
+            self.session, user_ids, self.start, self.end
+        )
+
+        score_changes = await fetch_score_changes(
+            self.session, user_ids, self.start, self.end
+        )
 
         parts = await fetch_franchise_parts(
             self.session, completed_franchises(users)
@@ -119,12 +130,13 @@ class YearStatsGenerator:
         }
 
         for user_ref, user in users.items():
-            stats = summarize(
-                user,
-                lists.get(user_ref, {}),
-                favourites.get(user_ref, {}),
-                batch_context,
-            )
+            user["list"] = lists.get(user_ref, {})
+            user["favourites"] = favourites.get(user_ref, {})
+            user["log_hours"] = log_hours.get(user_ref, [])
+            user["score_changes"] = score_changes.get(user_ref, [])
+            user["backfill_days"] = backfill_days.get(user_ref, set())
+
+            stats = summarize(user, batch_context)
 
             if since.get(user_ref):
                 stats["user"] = {"since": since[user_ref]}

@@ -1,8 +1,9 @@
+from .activity import find_binges, summarize_activity, summarize_rhythm
 from .highlights import find_title_of_year, find_most_watched
-from .activity import find_binges, summarize_activity
 from app.common.utils import utc_to_kyiv
 from .reading import summarize_reading
 from .durations import summarize_time
+from .scores import summarize_scores
 from .genres import find_top_genres
 from .taste import summarize_taste
 from .lists import count_planned
@@ -53,7 +54,7 @@ def status_ids(by_type):
 
 
 # Min, max and average of scores set during period
-def summarize_scores(by_type):
+def summarize_score_range(by_type):
     scores = {}
 
     for content_type, states in by_type.items():
@@ -93,10 +94,11 @@ def collect_completed(by_type):
     return completed, completed_count
 
 
-def summarize(user, user_list, favourites, context):
+def summarize(user, context):
     genres = context["genres"]
     title_genres = context["title_genres"]
     states = list(user["titles"].values())
+    user_list = user["list"]
 
     by_type = group_by_type(user)
     completed, completed_count = collect_completed(by_type)
@@ -109,11 +111,11 @@ def summarize(user, user_list, favourites, context):
         "first_record": user["first_record"],
         "last_record": user["last_record"],
         "records_total": user["records_total"],
-        "top": find_top(by_type, favourites),
+        "top": find_top(by_type, user["favourites"]),
         "genres": find_top_genres(genres, title_genres, status_ids(by_type)),
         "binges": find_binges(states),
         "status": count_statuses(by_type),
-        "score": summarize_scores(by_type),
+        "score": summarize_score_range(by_type),
         "duration_total": time.get("anime_minutes", 0),
         "duration_month": dict(zip(MONTHS, anime_by_month)),
         "chapters_total": sum(
@@ -136,9 +138,11 @@ def summarize(user, user_list, favourites, context):
         "edits_percentile": 0,
     }
 
+    rhythm = summarize_rhythm(user["log_hours"], user["backfill_days"])
+
     blocks = {
         "activity": summarize_activity(
-            states, user_list, context["year_start"]
+            states, user_list, context["year_start"], rhythm
         ),
         "time": time,
         "reading": summarize_reading(
@@ -147,6 +151,7 @@ def summarize(user, user_list, favourites, context):
         "taste": summarize_taste(
             states, user_list, genres, title_genres, context["parts"]
         ),
+        "scores": summarize_scores(user, user_list, user["score_changes"]),
         "title_of_year": find_title_of_year(states, user_list),
         "most_watched": find_most_watched(by_type["anime"], user_list),
         "planned": count_planned(user_list),

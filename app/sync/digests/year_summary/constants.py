@@ -56,6 +56,28 @@ MIN_BINGE_DAYS = 3
 # Fewer Hikka votes than this fall back to aggregator score
 NATIVE_SCORE_MIN_VOTES = 50
 
+# List actions placed on weekday and hour grid
+ACTIVITY_LOG_TYPES = [
+    constants.LOG_WATCH_CREATE,
+    constants.LOG_WATCH_UPDATE,
+    constants.LOG_READ_CREATE,
+    constants.LOG_READ_UPDATE,
+]
+
+# Hours from 22:00 to 04:00 in Kyiv time
+NIGHT_HOURS = [22, 23, 0, 1, 2, 3]
+
+SCORE_LOG_TYPES = [
+    constants.LOG_WATCH_UPDATE,
+    constants.LOG_READ_UPDATE,
+]
+
+# Strictest and most generous titles shown as cards
+SCORE_CARDS_LIMIT = 3
+
+# Biggest score changes shown, count covers the rest
+CHANGED_SCORES_LIMIT = 20
+
 # Highest score in title list counted as perfect
 PERFECT_SCORE = 10
 
