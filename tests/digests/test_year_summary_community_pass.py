@@ -1,6 +1,6 @@
+from app.models import WatchHistory, AnimeWatch, Digest, Anime, Genre
 from app.models.association import genres_anime_association_table
 from app.sync.digests.year_summary import generate_year_summary
-from app.models import WatchHistory, AnimeWatch, Anime, Genre
 from client_requests import request_digest
 from app.common.utils import utc_to_kyiv
 from sqlalchemy import insert, select
@@ -60,7 +60,7 @@ async def test_year_summary_gems_and_hikka(
         )
     )
 
-    # Users, titles they completed in year and scores in their lists
+    # Users, titles they completed on separate days and scores in their lists
     completions = [
         (user, [(popular, 9), (liked, 8), (rare, 8)]),
         (dummy, [(popular, 0), (liked, 0)]),
@@ -121,8 +121,10 @@ async def test_year_summary_gems_and_hikka(
 
     assert hikka["users"] == 3
     assert hikka["list_users"] == 3
-    assert hikka["titles_median"] == 2
-    assert hikka["titles_percentile"] == 1
+
+    # Only reader active on three days is ranked
+    assert hikka["titles_median"] == 3
+    assert hikka["titles_percentile"] == 0
 
     assert [
         (entry["title"]["slug"], entry["completions"], entry["user_completed"])
@@ -142,6 +144,17 @@ async def test_year_summary_gems_and_hikka(
         "marathon",
         "breadth",
     ]
+
+    dummy_data = await test_session.scalar(
+        select(Digest.data).filter(
+            Digest.name == f"year-summary-{year}",
+            Digest.user_id == dummy.id,
+        )
+    )
+
+    assert "persona" not in dummy_data
+    assert "titles_percentile" not in dummy_data["hikka"]
+    assert dummy_data["hikka"]["titles_median"] == 3
 
 
 def test_year_summary_traits():

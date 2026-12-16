@@ -2,6 +2,8 @@ from collections import Counter
 from bisect import bisect_left
 
 from .constants import (
+    PERSONA_MIN_ACTIVE_DAYS,
+    PERSONA_MIN_COMPLETED,
     SUFFIX_MIN_PERCENTILE,
     BADGE_MIN_PERCENTILE,
     TYPE_MIN_PERCENTILE,
@@ -21,6 +23,16 @@ def percent_rank(sorted_values, value):
 
     return round(
         bisect_left(sorted_values, value) / (len(sorted_values) - 1), 2
+    )
+
+
+# Readers who completed something and came back on several days
+def is_ranked(stats, reader):
+    active_days = stats.get("activity", {}).get("active_days", 0)
+
+    return (
+        len(reader["completed"]) >= PERSONA_MIN_COMPLETED
+        and active_days >= PERSONA_MIN_ACTIVE_DAYS
     )
 
 

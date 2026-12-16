@@ -41,13 +41,13 @@ def shares(counter, total):
     }
 
 
-# Figures every reader is compared with
-def summarize_hikka(totals, readers, genres, list_users):
+# Figures every reader is compared with, titles median among ranked readers
+def summarize_hikka(totals, readers, ranked, genres, list_users):
     completions = totals["completions"]
     completions_total = sum(completions.values())
 
     completed_counts = sorted(
-        len(reader["completed"]) for reader in readers.values()
+        len(reader["completed"]) for reader in ranked.values()
     )
 
     top = sorted(
@@ -59,7 +59,7 @@ def summarize_hikka(totals, readers, genres, list_users):
         "users": len(readers),
         "list_users": list_users,
         "completed_counts": completed_counts,
-        "titles_median": statistics.median_low(completed_counts),
+        "titles_median": statistics.median_low(completed_counts or [0]),
         "top": [
             (key, totals["anime"][key], completions[key])
             for key in top[:HIKKA_TOP_LIMIT]
@@ -75,15 +75,12 @@ def summarize_hikka(totals, readers, genres, list_users):
 
 
 # Genre shares are of all completions, same as reader's own in taste
-def hikka_block(hikka, reader, taste):
+def hikka_block(hikka, reader, taste, ranked):
     reader_genres = [genre["slug"] for genre in taste.get("genres", [])]
 
-    return {
+    block = {
         "users": hikka["users"],
         "list_users": hikka["list_users"],
-        "titles_percentile": percent_rank(
-            hikka["completed_counts"], len(reader["completed"])
-        ),
         "titles_median": hikka["titles_median"],
         "top": [
             {
@@ -100,3 +97,10 @@ def hikka_block(hikka, reader, taste):
         },
         "sources": hikka["sources"],
     }
+
+    if ranked:
+        block["titles_percentile"] = percent_rank(
+            hikka["completed_counts"], len(reader["completed"])
+        )
+
+    return block

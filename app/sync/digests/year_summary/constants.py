@@ -107,6 +107,10 @@ HIKKA_TOP_LIMIT = 8
 # Persona traits in order they are drawn
 TRAITS = ["critic", "gems", "maker", "night", "voice", "marathon", "breadth"]
 
+# Readers below these get no persona and are left out of titles median
+PERSONA_MIN_ACTIVE_DAYS = 3
+PERSONA_MIN_COMPLETED = 1
+
 # Least data reader needs for trait to be ranked
 CRITIC_MIN_TITLES = 10
 MAKER_MIN_EDITS = 3

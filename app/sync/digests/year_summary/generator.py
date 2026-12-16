@@ -4,8 +4,8 @@ from .popularity import find_gem_candidates, find_gem_cutoffs, summarize_gems
 from .franchises import fetch_franchise_parts, completed_franchises
 from .lists import fetch_list_counts, count_list_users, fetch_lists
 from .backfill import find_backfill_records, find_backfill_days
+from .persona import summarize_personas, find_traits, is_ranked
 from .constants import CONTENT_TYPES, DELETE_TYPES, BATCH_SIZE
-from .persona import summarize_personas, find_traits
 from .genres import fetch_genres, fetch_title_genres
 from sqlalchemy.ext.asyncio import AsyncSession
 from .titles import fetch_titles, title_key
@@ -76,8 +76,14 @@ class YearStatsGenerator:
             self.totals["completions"], context["list_counts"]
         )
 
+        ranked = {
+            user_ref: reader
+            for user_ref, reader in self.readers.items()
+            if is_ranked(self.stats[user_ref], reader)
+        }
+
         hikka = summarize_hikka(
-            self.totals, self.readers, context["genres"], list_users
+            self.totals, self.readers, ranked, context["genres"], list_users
         )
 
         reader_traits = {}
@@ -89,8 +95,13 @@ class YearStatsGenerator:
             if gems:
                 stats["gems"] = gems
 
-            stats["hikka"] = hikka_block(hikka, reader, stats.get("taste", {}))
-            reader_traits[user_ref] = find_traits(stats, reader)
+            stats["hikka"] = hikka_block(
+                hikka, reader, stats.get("taste", {}), user_ref in ranked
+            )
+
+            # Persona of reader with too little year would rank on noise
+            if user_ref in ranked:
+                reader_traits[user_ref] = find_traits(stats, reader)
 
         for user_ref, persona in summarize_personas(reader_traits).items():
             self.stats[user_ref]["persona"] = persona
