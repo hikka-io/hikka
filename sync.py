@@ -9,6 +9,7 @@ from app.sync import (
     delete_expired_token_requests,
     update_article_views,
     update_article_stats,
+    digest_year_summary,
     update_ranking_all,
     update_aggregator,
     digest_user_stats,
@@ -54,14 +55,14 @@ def init_scheduler():
         ),
     )
 
-    # NOTE: Reenable next year (maybe)
-    # scheduler.add_job(
-    #     digest_year_summary,
-    #     trigger=CronTrigger(
-    #         timezone=ZoneInfo("Europe/Kyiv"),
-    #         hour=1,
-    #     ),
-    # )
+    # Ah shit, here we go again
+    scheduler.add_job(
+        digest_year_summary,
+        trigger=CronTrigger(
+            timezone=ZoneInfo("Europe/Kyiv"),
+            hour=1,
+        ),
+    )
 
     return scheduler
 
