@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import timedelta, datetime, date
+from .popularity import find_popular
 from sqlalchemy import select, func
 from collections import Counter
 from .lists import list_score
@@ -47,7 +48,7 @@ def completion_note(state, user_list):
 
 
 # First and last completion of year, first manga or novel among them
-def find_notes(states, user_list):
+def find_notes(states, user_list, list_counts):
     finished = sorted(
         [state for state in states if state["complete_time"]],
         key=lambda state: state["complete_time"],
@@ -59,6 +60,7 @@ def find_notes(states, user_list):
     notes = {
         "first": completion_note(finished[0], user_list),
         "last": completion_note(finished[-1], user_list),
+        "popular": find_popular(finished, list_counts),
     }
 
     for state in finished:
@@ -118,7 +120,7 @@ def summarize_rhythm(log_hours, backfill_days):
 
 
 # Activity per Kyiv day of year, backfill days are left out
-def summarize_activity(states, user_list, year_start, rhythm):
+def summarize_activity(states, user_list, list_counts, year_start, rhythm):
     activity = dict(rhythm)
 
     counter = Counter()
@@ -146,7 +148,7 @@ def summarize_activity(states, user_list, year_start, rhythm):
             "length": len(streak),
         }
 
-    notes = find_notes(states, user_list)
+    notes = find_notes(states, user_list, list_counts)
 
     if notes:
         activity["notes"] = notes

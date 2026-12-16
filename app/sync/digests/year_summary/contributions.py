@@ -5,6 +5,7 @@ from datetime import datetime
 from app import constants
 
 from app.models import (
+    CollectionFavourite,
     Collection,
     Article,
     Comment,
@@ -269,3 +270,50 @@ def summarize_contrib(edits):
         contrib["featured_edit"] = featured
 
     return contrib
+
+
+# Public collections and favourites others gave to collections in year
+async def fetch_collections(
+    session: AsyncSession, user_ids, start: datetime, end: datetime
+):
+    collections = {}
+
+    result = await session.execute(
+        select(Collection.author_id, func.count(Collection.id).label("count"))
+        .filter(
+            Collection.author_id.in_(user_ids),
+            Collection.visibility == constants.COLLECTION_PUBLIC,
+            Collection.deleted == False,  # noqa: E712
+        )
+        .group_by(Collection.author_id)
+    )
+
+    for entry in result:
+        collections[str(entry.author_id)] = {
+            "public": entry.count,
+            "favourites": 0,
+        }
+
+    result = await session.execute(
+        select(
+            Collection.author_id,
+            func.count(CollectionFavourite.id).label("count"),
+        )
+        .join(Collection, Collection.id == CollectionFavourite.content_id)
+        .filter(
+            Collection.author_id.in_(user_ids),
+            CollectionFavourite.user_id != Collection.author_id,
+            CollectionFavourite.deleted == False,  # noqa: E712
+            CollectionFavourite.created >= start,
+            CollectionFavourite.created < end,
+            Collection.deleted == False,  # noqa: E712
+        )
+        .group_by(Collection.author_id)
+    )
+
+    for entry in result:
+        collections.setdefault(
+            str(entry.author_id), {"public": 0, "favourites": 0}
+        )["favourites"] = entry.count
+
+    return collections

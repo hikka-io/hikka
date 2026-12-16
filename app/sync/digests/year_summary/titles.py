@@ -52,6 +52,11 @@ def title_ref(title):
     return {key: title[key] for key in ref_keys if key in title}
 
 
+# Same key lists and list counts use
+def title_key(title):
+    return (title["content_type"], str(title["id"]))
+
+
 def native_score_used(title):
     return (title["native_scored_by"] or 0) >= NATIVE_SCORE_MIN_VOTES
 

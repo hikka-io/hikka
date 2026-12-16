@@ -1,8 +1,9 @@
 from app.models import AnimeWatch, Anime, Manga, Novel, Read
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, union
 from collections import Counter
 from .constants import PLANNED
-from sqlalchemy import select
+from .titles import title_key
 
 
 def list_queries(user_ids):
@@ -60,7 +61,52 @@ async def fetch_lists(session: AsyncSession, user_ids):
 
 
 def list_entry(user_list, title):
-    return user_list.get((title["content_type"], str(title["id"])))
+    return user_list.get(title_key(title))
+
+
+# Lists holding each title, over every user
+async def fetch_list_counts(session: AsyncSession):
+    list_counts = {}
+
+    result = await session.execute(
+        select(AnimeWatch.anime_id, func.count(AnimeWatch.id).label("count"))
+        .filter(AnimeWatch.deleted == False)  # noqa: E712
+        .group_by(AnimeWatch.anime_id)
+    )
+
+    for entry in result:
+        list_counts[("anime", str(entry.anime_id))] = entry.count
+
+    result = await session.execute(
+        select(
+            Read.content_type,
+            Read.content_id,
+            func.count(Read.id).label("count"),
+        )
+        .filter(Read.deleted == False)  # noqa: E712
+        .group_by(Read.content_type, Read.content_id)
+    )
+
+    for entry in result:
+        list_counts[(entry.content_type, str(entry.content_id))] = entry.count
+
+    return list_counts
+
+
+# Users with at least one title in any list
+async def count_list_users(session: AsyncSession):
+    list_users = union(
+        select(AnimeWatch.user_id).filter(
+            AnimeWatch.deleted == False  # noqa: E712
+        ),
+        select(Read.user_id).filter(Read.deleted == False),  # noqa: E712
+    ).subquery()
+
+    return await session.scalar(select(func.count()).select_from(list_users))
+
+
+def list_count(list_counts, title):
+    return list_counts.get(title_key(title), 0)
 
 
 # Score from list, replayed score if title is no longer there

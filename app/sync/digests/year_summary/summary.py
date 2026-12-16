@@ -146,7 +146,11 @@ def summarize(user, context):
 
     blocks = {
         "activity": summarize_activity(
-            states, user_list, context["year_start"], rhythm
+            states,
+            user_list,
+            context["list_counts"],
+            context["year_start"],
+            rhythm,
         ),
         "time": time,
         "reading": summarize_reading(

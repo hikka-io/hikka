@@ -92,6 +92,35 @@ REVIEW_VERDICTS = ["yes", "maybe", "no"]
 
 RECOMMENDED = "yes"
 
+# Completed titles scored this high or more can be gems
+GEM_MIN_SCORE = 8
+
+# Share of titles completed in year with fewest lists, per content type
+GEM_LIST_SHARE = 0.1
+
+# Gems shown, count covers the rest
+GEMS_LIMIT = 10
+
+# Anime completed by most readers in year
+HIKKA_TOP_LIMIT = 8
+
+# Persona traits in order they are drawn
+TRAITS = ["critic", "gems", "maker", "night", "voice", "marathon", "breadth"]
+
+# Least data reader needs for trait to be ranked
+CRITIC_MIN_TITLES = 10
+MAKER_MIN_EDITS = 3
+NIGHT_MIN_ACTIONS = 50
+VOICE_MIN_VOTES = 10
+
+# Breadth added for each content type past first one
+BREADTH_TYPE_BONUS = 2
+
+# Percentiles needed for persona type, suffix and badges
+TYPE_MIN_PERCENTILE = 0.75
+SUFFIX_MIN_PERCENTILE = 0.7
+BADGE_MIN_PERCENTILE = 0.85
+
 # Highest score in title list counted as perfect
 PERFECT_SCORE = 10
 
