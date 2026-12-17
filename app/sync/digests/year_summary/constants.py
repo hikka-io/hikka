@@ -90,6 +90,9 @@ TRANSLATION_SUFFIX = "_ua"
 # Featured edit is picked by characters changed in these fields
 DESCRIPTION_FIELDS = ["synopsis_ua", "synopsis_en", "description_ua"]
 
+# Edits with fewer characters changed are never featured
+FEATURED_EDIT_MIN_CHANGED = 50
+
 # Review verdicts in order they are shown
 REVIEW_VERDICTS = ["yes", "maybe", "no"]
 

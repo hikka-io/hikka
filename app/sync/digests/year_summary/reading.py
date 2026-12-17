@@ -65,6 +65,7 @@ async def fetch_authors(session: AsyncSession, titles):
 # Person with most chapters read, author of both story and art wins ties
 def find_author(states, authors, persons):
     chapters = Counter()
+    titles = {}
     roles = {}
 
     for state in states:
@@ -81,6 +82,13 @@ def find_author(states, authors, persons):
 
             chapters[person_ref] += state["chapters"]
             roles.setdefault(person_ref, set()).update(person_roles)
+
+            # Title with most chapters read for each person
+            if (
+                person_ref not in titles
+                or state["chapters"] > titles[person_ref]["chapters"]
+            ):
+                titles[person_ref] = state
 
     if not chapters:
         return None
@@ -107,6 +115,7 @@ def find_author(states, authors, persons):
             if role in roles[person_ref]
         ],
         "chapters": chapters[person_ref],
+        "title": title_ref(titles[person_ref]["title"]),
     }
 
 
@@ -126,6 +135,7 @@ def find_crossovers(by_type, user_list):
             "source": title_ref(source["title"]),
             "anime_score": list_score(user_list, anime),
             "source_score": list_score(user_list, source),
+            "source_chapters": source["chapters"],
             "anime_at": anime["first_time"],
             "source_at": source["first_time"],
         }

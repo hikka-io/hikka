@@ -5,10 +5,10 @@ from app.models import WatchDeleteHistory, Digest, Novel
 from app.models.user.history import ReadMangaHistory
 from app.models.user.history import ReadNovelHistory
 from client_requests import request_comments_write
+from app.models import AnimeFavourite, AnimeWatch
 from client_requests import request_digest
 from app.common.utils import utc_to_kyiv
 from datetime import datetime, timedelta
-from app.models import AnimeFavourite
 from sqlalchemy import insert, select
 from app.utils import utcnow
 from fastapi import status
@@ -301,6 +301,18 @@ async def test_year_summary_top_fallback(
             )
         )
 
+    # List score wins over score set in history
+    test_session.add(
+        AnimeWatch(
+            user_id=create_test_user.id,
+            anime_id=anime_list[0].id,
+            status="completed",
+            score=7,
+            created=utcnow(),
+            updated=utcnow(),
+        )
+    )
+
     # Removed favourite doesn't count
     for index, deleted in [(2, False), (4, True)]:
         test_session.add(
@@ -332,7 +344,7 @@ async def test_year_summary_top_fallback(
         (entry["slug"], entry["reason"], entry["score"], entry["minutes"])
         for entry in data["top"]["anime"]
     ] == [
-        (anime_list[0].slug, "score", 9, 24),
+        (anime_list[0].slug, "score", 7, 24),
         (anime_list[2].slug, "favourite", None, 24),
         (anime_list[3].slug, "hours", None, 240),
     ]

@@ -118,7 +118,7 @@ def summarize(user, context):
         "first_record": user["first_record"],
         "last_record": user["last_record"],
         "records_total": user["records_total"],
-        "top": find_top(by_type, user["favourites"]),
+        "top": find_top(by_type, user["favourites"], user_list),
         "genres": find_top_genres(genres, title_genres, status_ids(by_type)),
         "binges": find_binges(states),
         "status": count_statuses(by_type),
@@ -167,7 +167,7 @@ def summarize(user, context):
         "title_of_year": find_title_of_year(states, user_list),
         "most_watched": find_most_watched(by_type["anime"], user_list),
         "community": summarize_community(user),
-        "contrib": summarize_contrib(user["edits"]),
+        "contrib": summarize_contrib(user["edits"], context["edit_images"]),
         "reviews": summarize_reviews(user["reviews"], changed_scores),
         "planned": count_planned(user_list),
     }

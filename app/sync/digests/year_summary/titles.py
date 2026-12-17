@@ -20,6 +20,7 @@ ref_keys = [
     "title_ja",
     "title_original",
     "image",
+    "year",
 ]
 
 

@@ -30,6 +30,14 @@ def release_order(title):
     )
 
 
+# Announced parts and parts without year aren't out yet
+def is_released(content):
+    return (
+        content.year is not None
+        and content.status != constants.RELEASE_STATUS_ANNOUNCED
+    )
+
+
 # Every part of given franchises in release order
 async def fetch_franchise_parts(session: AsyncSession, franchise_ids):
     parts = {}
@@ -58,6 +66,7 @@ async def fetch_franchise_parts(session: AsyncSession, franchise_ids):
             for content in await session.scalars(query):
                 parts.setdefault(content.franchise_id, []).append(
                     title_info(content_type, content)
+                    | {"released": is_released(content)}
                 )
 
     for franchise_parts in parts.values():
@@ -101,6 +110,13 @@ def summarize_parts(franchise_parts, user_list, completed_now):
 
         else:
             part_state = summary_constants.PART_OUTSIDE
+
+        # Unreleased part counts only once user has completed it
+        if not title["released"] and part_state in [
+            summary_constants.PART_LISTED,
+            summary_constants.PART_OUTSIDE,
+        ]:
+            continue
 
         entries.append(
             {

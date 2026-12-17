@@ -1,5 +1,4 @@
 from .hikka import count_completions, summarize_hikka, hikka_block, new_totals
-from .contributions import fetch_contributions, fetch_collections, fetch_edits
 from .popularity import find_gem_candidates, find_gem_cutoffs, summarize_gems
 from .franchises import fetch_franchise_parts, completed_franchises
 from .lists import fetch_list_counts, count_list_users, fetch_lists
@@ -21,6 +20,13 @@ from .summary import summarize
 from app.utils import chunkify
 from datetime import datetime
 from sqlalchemy import select
+
+from .contributions import (
+    fetch_contributions,
+    fetch_edit_images,
+    fetch_collections,
+    fetch_edits,
+)
 
 from .community import (
     fetch_votes_received,
@@ -201,6 +207,7 @@ class YearStatsGenerator:
         )
 
         edits = await fetch_edits(self.session, user_ids, self.start, self.end)
+        edit_images = await fetch_edit_images(self.session, edits)
 
         reviews = await fetch_reviews(
             self.session, user_ids, self.start, self.end
@@ -214,6 +221,7 @@ class YearStatsGenerator:
             "authors": authors,
             "persons": persons,
             "parts": parts,
+            "edit_images": edit_images,
         }
 
         for user_ref, user in users.items():

@@ -1,6 +1,6 @@
 from app.models import AnimeComment, AnimeReview, CommentVote, AnimeEdit
 from app.sync.digests.year_summary import generate_year_summary
-from app.models import WatchHistory, Follow, Anime, Log
+from app.models import WatchHistory, Follow, Anime, Image, Log
 from app.sync.digests.utils import DateTimeEncoder
 from app.comments.utils import uuid_to_path
 from client_requests import request_digest
@@ -10,6 +10,7 @@ from sqlalchemy import select
 from datetime import datetime
 from app.utils import utcnow
 from fastapi import status
+from app import constants
 from uuid import uuid4
 import helpers
 import json
@@ -265,12 +266,19 @@ async def test_year_summary_contrib(
 
     anime = anime_list[0]
 
+    anime.image_relation = Image(
+        path="test/anime.jpg", created=utcnow(), uploaded=True
+    )
+
     rewrite = edit(
         user,
         anime,
         datetime(year, 2, 2),
         {"synopsis_ua": "Старий опис аніме"},
-        {"synopsis_ua": "Новий і значно довший опис аніме"},
+        {
+            "synopsis_ua": "Новий і значно довший опис цього аніме "
+            "про пригоди двох героїв у далекому місті"
+        },
     )
 
     test_session.add_all(
@@ -335,12 +343,54 @@ async def test_year_summary_contrib(
 
     assert contrib["featured_edit"] == {
         "edit_id": rewrite.edit_id,
-        "content": {"content_type": "anime", "slug": anime.slug},
+        "created": encoded(datetime(year, 2, 2)),
+        "content": {
+            "content_type": "anime",
+            "slug": anime.slug,
+            "image": constants.CDN_ENDPOINT + "test/anime.jpg",
+        },
         "field": "synopsis_ua",
         "before": "Старий опис аніме",
-        "after": "Новий і значно довший опис аніме",
+        "after": "Новий і значно довший опис цього аніме "
+        "про пригоди двох героїв у далекому місті",
         "status": "accepted",
     }
+
+
+async def test_year_summary_featured_edit_minimum(
+    client,
+    aggregator_anime,
+    create_test_user,
+    get_test_token,
+    test_session,
+):
+    year = utc_to_kyiv(utcnow()).year
+    user = create_test_user
+
+    anime = await test_session.scalar(select(Anime).order_by(Anime.slug.asc()))
+
+    test_session.add_all(
+        [
+            watch_entry(user, anime, datetime(year, 1, 2, 12)),
+            # Mark added to last word is too small to show
+            edit(
+                user,
+                anime,
+                datetime(year, 2, 1),
+                {"synopsis_ua": "Короткий опис аніме"},
+                {"synopsis_ua": "Короткий опис аніме!\n"},
+            ),
+        ]
+    )
+
+    await test_session.commit()
+
+    await generate_year_summary(test_session, year)
+
+    data = await year_digest(client, user, get_test_token, year)
+
+    assert data["contrib"]["edits"]["accepted"] == 1
+    assert "featured_edit" not in data["contrib"]
 
 
 async def test_year_summary_reviews(

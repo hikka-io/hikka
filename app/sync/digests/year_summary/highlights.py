@@ -10,6 +10,14 @@ def community_gap(title, score):
 
 
 # Highest score, most above community among equal scores, then earliest
+def score_order(state, score):
+    return (
+        -score,
+        -community_gap(state["title"], score),
+        state["complete_time"],
+    )
+
+
 def find_title_of_year(states, user_list):
     completed = [
         (state, list_score(user_list, state))
@@ -26,14 +34,7 @@ def find_title_of_year(states, user_list):
     if not candidates:
         return None
 
-    state, score = min(
-        candidates,
-        key=lambda entry: (
-            -entry[1],
-            -community_gap(entry[0]["title"], entry[1]),
-            entry[0]["complete_time"],
-        ),
-    )
+    state, score = min(candidates, key=lambda entry: score_order(*entry))
 
     title_of_year = {
         "title": title_ref(state["title"]),

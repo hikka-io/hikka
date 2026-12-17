@@ -203,6 +203,12 @@ async def test_year_summary_activity_and_highlights(
     assert title_of_year["community"] == 6
     assert title_of_year["tens"] == 2
 
+    # Top breaks ties between equal scores like title of year
+    assert [entry["slug"] for entry in data["top"]["anime"]] == [
+        anime_list[1].slug,
+        anime_list[0].slug,
+    ]
+
     # Opening with Spotify link goes before earlier one without it
     assert title_of_year["opening"] == {
         "title": "Linked opening",
@@ -389,6 +395,7 @@ async def test_year_summary_reading_and_taste(
     assert reading["author"]["person"]["slug"] == people[1].slug
     assert reading["author"]["roles"] == ["story", "art"]
     assert reading["author"]["chapters"] == 30
+    assert reading["author"]["title"]["slug"] == manga_list[0].slug
 
     assert [
         (
@@ -396,6 +403,7 @@ async def test_year_summary_reading_and_taste(
             entry["source"]["slug"],
             entry["anime_score"],
             entry["source_score"],
+            entry["source_chapters"],
             entry["anime_at"],
             entry["source_at"],
         )
@@ -406,6 +414,7 @@ async def test_year_summary_reading_and_taste(
             manga_list[0].slug,
             9,
             0,
+            30,
             encoded(datetime(year, 3, 1, 12)),
             encoded(datetime(year, 4, 1, 12)),
         )
@@ -424,6 +433,12 @@ async def test_year_summary_reading_and_taste(
 
     assert taste["sources"] == {"manga": 1, "other": 1}
     assert taste["years"] == [2015, 2020]
+
+    oldest = min(anime_list[:2], key=lambda anime: anime.year)
+    assert (taste["oldest"]["slug"], taste["oldest"]["year"]) == (
+        oldest.slug,
+        2015,
+    )
     assert taste["studios"] == [
         {"slug": companies[0].slug, "name": companies[0].name, "count": 2}
     ]
@@ -458,16 +473,21 @@ async def test_year_summary_franchises(
         anime.duration = 24
 
     # Release year sets order, special is never a part
-    for content, release_year, media_type in [
-        (manga, 2008, None),
-        (novel, 2009, None),
-        (anime_list[0], 2010, "tv"),
-        (anime_list[1], 2011, "special"),
-        (anime_list[2], 2012, "movie"),
-        (anime_list[3], 2013, "ova"),
+    # Unreleased part stays only when user has completed it
+    for content, release_year, release_status, media_type in [
+        (manga, 2008, "finished", None),
+        (novel, 2009, "finished", None),
+        (anime_list[0], 2010, "finished", "tv"),
+        (anime_list[1], 2011, "finished", "special"),
+        (anime_list[2], 2012, "finished", "movie"),
+        (anime_list[3], 2013, "finished", "ova"),
+        (anime_list[5], 2014, "announced", "tv"),
+        (anime_list[6], None, "finished", "tv"),
+        (anime_list[7], None, "finished", "tv"),
     ]:
         content.franchise_id = franchise.id
         content.year = release_year
+        content.status = release_status
         content.start_date = None
 
         if media_type:
@@ -496,13 +516,15 @@ async def test_year_summary_franchises(
             watch(user, anime_list[2], "completed", 9),
             watch(user, anime_list[3], "planned"),
             watch(user, anime_list[4], "completed"),
+            watch(user, anime_list[6], "planned"),
+            watch(user, anime_list[7], "completed"),
         ]
     )
 
     await test_session.commit()
 
     monkeypatch.setattr(
-        "app.sync.digests.year_summary.constants.FRANCHISE_PARTS_LIMIT", 4
+        "app.sync.digests.year_summary.constants.FRANCHISE_PARTS_LIMIT", 5
     )
 
     await generate_year_summary(test_session, year)
@@ -516,8 +538,8 @@ async def test_year_summary_franchises(
 
     # Named after earliest TV anime rather than earliest part
     assert franchises["largest"]["name"]["slug"] == anime_list[0].slug
-    assert franchises["largest"]["done"] == 2
-    assert franchises["largest"]["parts"] == 5
+    assert franchises["largest"]["done"] == 3
+    assert franchises["largest"]["parts"] == 6
 
     # Equal parts completed in year, more time goes first
     assert [row["name"]["slug"] for row in franchises["list"]] == [
@@ -526,7 +548,7 @@ async def test_year_summary_franchises(
     ]
 
     row = franchises["list"][1]
-    assert (row["done"], row["total"]) == (2, 5)
+    assert (row["done"], row["total"]) == (3, 6)
 
     # Parts from list stay when row is cut, rest fill in release order
     assert [
@@ -542,4 +564,5 @@ async def test_year_summary_franchises(
         (anime_list[0].slug, "e", 8, None),
         (anime_list[2].slug, "n", 9, None),
         (anime_list[3].slug, "h", 0, "planned"),
+        (anime_list[7].slug, "e", 0, None),
     ]

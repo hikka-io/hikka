@@ -1,6 +1,7 @@
-from .franchises import summarize_franchises
+from .franchises import summarize_franchises, release_order
 from . import constants as summary_constants
 from collections import Counter
+from .titles import title_ref
 
 
 # Genres of titles completed in year with their share of those titles
@@ -40,6 +41,17 @@ def summarize_studios(completed_anime):
     ]
 
 
+# Earliest released anime completed in year
+def find_oldest(completed_anime):
+    dated = [state for state in completed_anime if state["title"]["year"]]
+
+    if not dated:
+        return None
+
+    state = min(dated, key=lambda state: release_order(state["title"]))
+    return title_ref(state["title"])
+
+
 def summarize_taste(states, user_list, genres, title_genres, parts):
     completed = [state for state in states if state["complete_time"]]
 
@@ -65,6 +77,7 @@ def summarize_taste(states, user_list, genres, title_genres, parts):
             for state in completed_anime
             if state["title"]["year"]
         ),
+        "oldest": find_oldest(completed_anime),
         "studios": summarize_studios(completed_anime),
         "franchises": summarize_franchises(states, user_list, parts),
     }

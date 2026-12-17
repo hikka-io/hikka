@@ -1,18 +1,29 @@
+from .titles import content_models, ids_chunk_size
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload, lazyload
 from . import constants as summary_constants
 from difflib import SequenceMatcher
 from sqlalchemy import select, func
+from app.utils import chunkify
 from datetime import datetime
 from app import constants
 
 from app.models import (
     CollectionFavourite,
     Collection,
+    Character,
     Article,
     Comment,
     History,
+    Person,
     Edit,
 )
+
+
+edit_content_models = content_models | {
+    constants.CONTENT_CHARACTER: Character,
+    constants.CONTENT_PERSON: Person,
+}
 
 
 def categorize_percentile(percentile: float) -> float:
@@ -165,6 +176,7 @@ async def fetch_edits(
             Edit.content_id,
             Edit.author_id,
             Edit.edit_id,
+            Edit.created,
             Edit.status,
             Edit.before,
             Edit.after,
@@ -185,6 +197,42 @@ async def fetch_edits(
         edits.setdefault(str(entry.author_id), []).append(entry)
 
     return edits
+
+
+def is_description_edit(edit):
+    return edit.status == constants.EDIT_ACCEPTED and any(
+        field in edit.after for field in summary_constants.DESCRIPTION_FIELDS
+    )
+
+
+# Images of content behind accepted description edits
+async def fetch_edit_images(session: AsyncSession, edits):
+    ids = {}
+
+    for user_edits in edits.values():
+        for edit in user_edits:
+            if is_description_edit(edit):
+                ids.setdefault(edit.content_type, set()).add(edit.content_id)
+
+    images = {}
+
+    for content_type, content_ids in ids.items():
+        model = edit_content_models.get(content_type)
+
+        if model is None:
+            continue
+
+        for ids_chunk in chunkify(list(content_ids), ids_chunk_size):
+            result = await session.scalars(
+                select(model)
+                .filter(model.id.in_(ids_chunk))
+                .options(lazyload("*"), joinedload(model.image_relation))
+            )
+
+            for content in result:
+                images[(content_type, str(content.id))] = content.image
+
+    return images
 
 
 def is_translation(edit):
@@ -217,7 +265,7 @@ def changed_characters(before, after):
 
 
 # Accepted edit with most characters changed in description
-def find_featured_edit(accepted):
+def find_featured_edit(accepted, images):
     featured = None
     featured_changed = 0
 
@@ -230,12 +278,18 @@ def find_featured_edit(accepted):
 
             changed = changed_characters(before.get(field), edit.after[field])
 
+            if changed < summary_constants.FEATURED_EDIT_MIN_CHANGED:
+                continue
+
             if changed > featured_changed:
+                image = images.get((edit.content_type, str(edit.content_id)))
                 featured_changed = changed
                 featured = {
                     "edit_id": edit.edit_id,
+                    "created": edit.created,
                     "content": {"content_type": edit.content_type}
-                    | edit.content_preview,
+                    | edit.content_preview
+                    | {"image": image},
                     "field": field,
                     "before": before.get(field),
                     "after": edit.after[field],
@@ -245,7 +299,7 @@ def find_featured_edit(accepted):
     return featured
 
 
-def summarize_contrib(edits):
+def summarize_contrib(edits, images):
     if not edits:
         return {}
 
@@ -264,7 +318,7 @@ def summarize_contrib(edits):
         }
     }
 
-    if featured := find_featured_edit(accepted):
+    if featured := find_featured_edit(accepted, images):
         contrib["featured_edit"] = featured
 
     return contrib

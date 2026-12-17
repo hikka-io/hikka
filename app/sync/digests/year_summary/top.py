@@ -1,61 +1,62 @@
 from . import constants as summary_constants
+from .highlights import score_order
 from .titles import title_ref
+from .lists import list_score
 
 
 # High scores first, then unscored favourites, then most watched
-def find_top(by_type, favourites):
+def find_top(by_type, favourites, user_list):
     top = {}
 
     for content_type, states in by_type.items():
         completed = [
-            state for state in states if state["complete_time"] is not None
+            (state, list_score(user_list, state))
+            for state in states
+            if state["complete_time"] is not None
         ]
 
+        # Same order title of year is picked by
         scored = sorted(
             [
-                state
-                for state in completed
-                if (state["score"] or 0) >= summary_constants.TOP_MIN_SCORE
+                entry
+                for entry in completed
+                if entry[1] >= summary_constants.TOP_MIN_SCORE
             ],
-            key=lambda state: (
-                -state["score"],
-                -(state["title"]["score"] or 0),
-                -(state["title"]["scored_by"] or 0),
-            ),
+            key=lambda entry: score_order(*entry),
         )
 
         # Titles scored below minimum never fill empty places
         unscored = sorted(
-            [state for state in completed if not state["score"]],
-            key=lambda state: -state["minutes"],
+            [entry for entry in completed if not entry[1]],
+            key=lambda entry: -entry[0]["minutes"],
         )
 
         favourite_ids = favourites.get(content_type, set())
 
-        places = [(summary_constants.TOP_SCORE, state) for state in scored]
+        places = [(summary_constants.TOP_SCORE, entry) for entry in scored]
 
         places += [
-            (summary_constants.TOP_FAVOURITE, state)
-            for state in unscored
-            if str(state["title"]["id"]) in favourite_ids
+            (summary_constants.TOP_FAVOURITE, entry)
+            for entry in unscored
+            if str(entry[0]["title"]["id"]) in favourite_ids
         ]
 
         places += [
-            (summary_constants.TOP_HOURS, state)
-            for state in unscored
-            if str(state["title"]["id"]) not in favourite_ids
-            and state["minutes"] > 0
+            (summary_constants.TOP_HOURS, entry)
+            for entry in unscored
+            if str(entry[0]["title"]["id"]) not in favourite_ids
+            and entry[0]["minutes"] > 0
         ]
 
         top[content_type] = [
             {
                 "date": state["complete_time"],
-                "score": state["score"] or None,
+                "score": score or None,
                 "minutes": state["minutes"],
                 "reason": reason,
             }
             | title_ref(state["title"])
-            for reason, state in places[: summary_constants.TOP_LIMIT]
+            for reason, (state, score) in places[: summary_constants.TOP_LIMIT]
         ]
 
     return top

@@ -122,7 +122,7 @@ def summarize_scores(user, user_list, changed_scores):
 
     if cards:
         scores["count"] = len(cards)
-        scores["points"] = [[card["user"], card["community"]] for card in cards]
+        scores["points"] = cards
 
     if compared:
         gaps = [score_gap(card) for card in compared]
@@ -158,5 +158,11 @@ def summarize_scores(user, user_list, changed_scores):
     if changed:
         scores["changed"] = changed[: summary_constants.CHANGED_SCORES_LIMIT]
         scores["changed_count"] = len(changed)
+        scores["changed_up"] = sum(
+            1 for entry in changed if entry["new"] > entry["old"]
+        )
+        scores["changed_down"] = sum(
+            1 for entry in changed if entry["new"] < entry["old"]
+        )
 
     return scores

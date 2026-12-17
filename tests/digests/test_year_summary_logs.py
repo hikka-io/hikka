@@ -1,6 +1,7 @@
 from app.sync.digests.year_summary import generate_year_summary
 from app.models import Anime, Manga, WatchHistory, AnimeWatch
 from app.models.user.history import ReadMangaHistory
+from app.sync.digests.utils import DateTimeEncoder
 from client_requests import request_digest
 from app.common.utils import utc_to_kyiv
 from app.models import Log, MangaRead
@@ -9,6 +10,11 @@ from datetime import datetime
 from app.utils import utcnow
 from fastapi import status
 import helpers
+import json
+
+
+def encoded(value):
+    return json.loads(json.dumps(value, cls=DateTimeEncoder))
 
 
 async def year_digest(client, user, token, year):
@@ -208,7 +214,21 @@ async def test_year_summary_scores(
 
     # Unscored title is left out, unknown community isn't compared
     assert scores["count"] == 4
-    assert scores["points"] == [[9, 7], [6, 8.5], [5, None], [8, 8]]
+    assert [
+        (
+            card["title"]["slug"],
+            card["user"],
+            card["community"],
+            card["native"],
+            card["completed_at"],
+        )
+        for card in scores["points"]
+    ] == [
+        (anime_list[0].slug, 9, 7, False, encoded(datetime(year, 3, 1, 12))),
+        (anime_list[1].slug, 6, 8.5, True, encoded(datetime(year, 3, 2, 12))),
+        (anime_list[2].slug, 5, None, False, encoded(datetime(year, 3, 3, 12))),
+        (anime_list[3].slug, 8, 8, False, encoded(datetime(year, 3, 4, 12))),
+    ]
     assert scores["compared"] == 3
     assert scores["below"] == 1
     assert scores["mean_gap"] == -0.17
@@ -233,3 +253,4 @@ async def test_year_summary_scores(
     ]
 
     assert scores["changed_count"] == 3
+    assert (scores["changed_up"], scores["changed_down"]) == (2, 1)
