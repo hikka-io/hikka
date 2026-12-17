@@ -2,12 +2,12 @@ from app.sync.digests.utils import DateTimeEncoder, save_digests
 from app.common.utils import kyiv_to_utc, utc_to_kyiv
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.models import SystemTimestamp, Digest
 from . import constants as summary_constants
 from .generator import YearStatsGenerator
 from app.database import sessionmanager
 from app.utils import chunkify, utcnow
-from app.models import SystemTimestamp
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from datetime import datetime
 import json
 
@@ -16,12 +16,30 @@ def digest_name(year):
     return f"year-summary-{year}"
 
 
+# Preview of user who stopped being reader would outlive final run
+async def delete_stale_digests(session: AsyncSession, year: int, user_refs):
+    existing = await session.scalars(
+        select(Digest.user_id).filter(Digest.name == digest_name(year))
+    )
+
+    stale = [user_id for user_id in existing if str(user_id) not in user_refs]
+
+    if stale:
+        await session.execute(
+            delete(Digest).filter(
+                Digest.name == digest_name(year),
+                Digest.user_id.in_(stale),
+            )
+        )
+
+
 async def generate_year_summary(session: AsyncSession, year: int):
     start = kyiv_to_utc(datetime(year, 1, 1))
     end = kyiv_to_utc(datetime(year + 1, 1, 1))
 
     generator = YearStatsGenerator(session, start, end)
     result = await generator.calculate()
+    user_refs = set(result)
 
     # Encoding every digest at once would hold second copy of whole year
     for user_ids in chunkify(list(result), summary_constants.SAVE_BATCH_SIZE):
@@ -34,6 +52,7 @@ async def generate_year_summary(session: AsyncSession, year: int):
 
         await save_digests(session, digest_name(year), digests)
 
+    await delete_stale_digests(session, year, user_refs)
     await session.commit()
 
 
