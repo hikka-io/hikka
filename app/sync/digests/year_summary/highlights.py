@@ -1,5 +1,5 @@
-from .constants import TOP_MIN_SCORE, PERFECT_SCORE
 from .titles import title_ref, community_score, community_fields
+from . import constants as summary_constants
 from .lists import list_score, list_status
 
 
@@ -17,7 +17,11 @@ def find_title_of_year(states, user_list):
         if state["complete_time"]
     ]
 
-    candidates = [entry for entry in completed if entry[1] >= TOP_MIN_SCORE]
+    candidates = [
+        entry
+        for entry in completed
+        if entry[1] >= summary_constants.TOP_MIN_SCORE
+    ]
 
     if not candidates:
         return None
@@ -35,7 +39,11 @@ def find_title_of_year(states, user_list):
         "title": title_ref(state["title"]),
         "score": score,
         "completed_at": state["complete_time"],
-        "tens": sum(1 for _, value in completed if value == PERFECT_SCORE),
+        "tens": sum(
+            1
+            for _, value in completed
+            if value == summary_constants.PERFECT_SCORE
+        ),
     } | community_fields(state["title"])
 
     if state["title"].get("opening"):

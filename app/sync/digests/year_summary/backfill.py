@@ -1,5 +1,5 @@
-from .constants import BACKFILL_DAY_LIMIT, CONTENT_TYPES
 from .progress import estimate_minutes, find_progress
+from . import constants as summary_constants
 from app.common.utils import utc_to_kyiv
 from collections import defaultdict
 
@@ -10,7 +10,7 @@ def find_backfill_records(history, titles):
     day_minutes = defaultdict(int)
 
     for entry in history:
-        content_type = CONTENT_TYPES.get(entry.history_type)
+        content_type = summary_constants.CONTENT_TYPES.get(entry.history_type)
 
         if not content_type or "after" not in entry.data:
             continue
@@ -29,7 +29,7 @@ def find_backfill_records(history, titles):
     return {
         record_id
         for day, minutes in day_minutes.items()
-        if minutes > BACKFILL_DAY_LIMIT
+        if minutes > summary_constants.BACKFILL_DAY_LIMIT
         for record_id in day_records[day]
     }
 

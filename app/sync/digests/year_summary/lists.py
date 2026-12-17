@@ -1,8 +1,8 @@
 from app.models import AnimeWatch, Anime, Manga, Novel, Read
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from sqlalchemy import select, func, union
 from collections import Counter
-from .constants import PLANNED
 from .titles import title_key
 
 
@@ -124,7 +124,7 @@ def count_planned(user_list):
     planned = Counter(
         content_type
         for (content_type, _), entry in user_list.items()
-        if entry["status"] == PLANNED
+        if entry["status"] == summary_constants.PLANNED
     )
 
     return dict(planned)

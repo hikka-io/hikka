@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from app.models import History, Favourite
 from sqlalchemy import select, tuple_
-from .constants import CONTENT_TYPES
 from datetime import datetime
 
 
@@ -17,13 +17,17 @@ async def fetch_favourites(
         ).filter(
             Favourite.user_id.in_(user_ids),
             Favourite.deleted == False,  # noqa: E712
-            Favourite.content_type.in_(list(CONTENT_TYPES.values())),
+            Favourite.content_type.in_(
+                list(summary_constants.CONTENT_TYPES.values())
+            ),
             tuple_(Favourite.user_id, Favourite.content_id).in_(
                 select(History.user_id, History.target_id).filter(
                     History.user_id.in_(user_ids),
                     History.created >= start,
                     History.created < end,
-                    History.history_type.in_(list(CONTENT_TYPES)),
+                    History.history_type.in_(
+                        list(summary_constants.CONTENT_TYPES)
+                    ),
                 )
             ),
         )
@@ -34,7 +38,10 @@ async def fetch_favourites(
     for entry in result:
         user_favourites = favourites.setdefault(
             str(entry.user_id),
-            {content_type: set() for content_type in CONTENT_TYPES.values()},
+            {
+                content_type: set()
+                for content_type in summary_constants.CONTENT_TYPES.values()
+            },
         )
 
         user_favourites[entry.content_type].add(str(entry.content_id))

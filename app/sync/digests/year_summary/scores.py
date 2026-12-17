@@ -1,16 +1,11 @@
 from .titles import title_ref, community_fields
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from .lists import list_score
 from datetime import datetime
 from sqlalchemy import select
 from app.models import Log
 from app import constants
-
-from .constants import (
-    CHANGED_SCORES_LIMIT,
-    SCORE_CARDS_LIMIT,
-    SCORE_LOG_TYPES,
-)
 
 
 # Score changes between two non-zero scores, oldest first
@@ -34,7 +29,7 @@ async def fetch_score_changes(
             Log.user_id.in_(user_ids),
             Log.created >= start,
             Log.created < end,
-            Log.log_type.in_(SCORE_LOG_TYPES),
+            Log.log_type.in_(summary_constants.SCORE_LOG_TYPES),
             old_score > 0,
             new_score > 0,
             old_score != new_score,
@@ -148,10 +143,12 @@ def summarize_scores(user, user_list, changed_scores):
         )
 
         if strictest:
-            scores["strictest"] = strictest[:SCORE_CARDS_LIMIT]
+            scores["strictest"] = strictest[
+                : summary_constants.SCORE_CARDS_LIMIT
+            ]
 
         if generous:
-            scores["generous"] = generous[:SCORE_CARDS_LIMIT]
+            scores["generous"] = generous[: summary_constants.SCORE_CARDS_LIMIT]
 
     changed = sorted(
         changed_scores.values(),
@@ -159,7 +156,7 @@ def summarize_scores(user, user_list, changed_scores):
     )
 
     if changed:
-        scores["changed"] = changed[:CHANGED_SCORES_LIMIT]
+        scores["changed"] = changed[: summary_constants.CHANGED_SCORES_LIMIT]
         scores["changed_count"] = len(changed)
 
     return scores

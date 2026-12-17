@@ -198,7 +198,7 @@ async def test_year_summary_scores(
     await test_session.commit()
 
     monkeypatch.setattr(
-        "app.sync.digests.year_summary.scores.CHANGED_SCORES_LIMIT", 2
+        "app.sync.digests.year_summary.constants.CHANGED_SCORES_LIMIT", 2
     )
 
     await generate_year_summary(test_session, year)

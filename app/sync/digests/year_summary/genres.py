@@ -1,9 +1,8 @@
 from app.models.association import genres_anime_association_table
 from app.models.association import genres_manga_association_table
 from app.models.association import genres_novel_association_table
-from .constants import TOP_GENRES_LIMIT, MIN_GENRE_OCCURENCES
 from sqlalchemy.ext.asyncio import AsyncSession
-from .constants import COMPLETED, PLANNED
+from . import constants as summary_constants
 from app.models import History, Genre
 from collections import Counter
 from datetime import datetime
@@ -78,8 +77,8 @@ def find_top_genres(genres, title_genres, user_status):
 
     for content_type in user_status:
         content_ids = set(
-            user_status[content_type][PLANNED]
-            + user_status[content_type][COMPLETED]
+            user_status[content_type][summary_constants.PLANNED]
+            + user_status[content_type][summary_constants.COMPLETED]
         )
 
         counter = Counter()
@@ -92,8 +91,8 @@ def find_top_genres(genres, title_genres, user_status):
             key=lambda entry: (-entry[1], genres[entry[0]]["slug"]),
         )
 
-        for genre_id, count in ranking[:TOP_GENRES_LIMIT]:
-            if count < MIN_GENRE_OCCURENCES:
+        for genre_id, count in ranking[: summary_constants.TOP_GENRES_LIMIT]:
+            if count < summary_constants.MIN_GENRE_OCCURENCES:
                 continue
 
             top_genres[content_type].append(genres[genre_id] | {"count": count})

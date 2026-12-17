@@ -502,7 +502,7 @@ async def test_year_summary_franchises(
     await test_session.commit()
 
     monkeypatch.setattr(
-        "app.sync.digests.year_summary.franchises.FRANCHISE_PARTS_LIMIT", 4
+        "app.sync.digests.year_summary.constants.FRANCHISE_PARTS_LIMIT", 4
     )
 
     await generate_year_summary(test_session, year)

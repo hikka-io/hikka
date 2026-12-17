@@ -1,12 +1,5 @@
+from . import constants as summary_constants
 from .titles import title_ref
-
-from .constants import (
-    TOP_MIN_SCORE,
-    TOP_FAVOURITE,
-    TOP_SCORE,
-    TOP_HOURS,
-    TOP_LIMIT,
-)
 
 
 # High scores first, then unscored favourites, then most watched
@@ -22,7 +15,7 @@ def find_top(by_type, favourites):
             [
                 state
                 for state in completed
-                if (state["score"] or 0) >= TOP_MIN_SCORE
+                if (state["score"] or 0) >= summary_constants.TOP_MIN_SCORE
             ],
             key=lambda state: (
                 -state["score"],
@@ -39,16 +32,16 @@ def find_top(by_type, favourites):
 
         favourite_ids = favourites.get(content_type, set())
 
-        places = [(TOP_SCORE, state) for state in scored]
+        places = [(summary_constants.TOP_SCORE, state) for state in scored]
 
         places += [
-            (TOP_FAVOURITE, state)
+            (summary_constants.TOP_FAVOURITE, state)
             for state in unscored
             if str(state["title"]["id"]) in favourite_ids
         ]
 
         places += [
-            (TOP_HOURS, state)
+            (summary_constants.TOP_HOURS, state)
             for state in unscored
             if str(state["title"]["id"]) not in favourite_ids
             and state["minutes"] > 0
@@ -62,7 +55,7 @@ def find_top(by_type, favourites):
                 "reason": reason,
             }
             | title_ref(state["title"])
-            for reason, state in places[:TOP_LIMIT]
+            for reason, state in places[: summary_constants.TOP_LIMIT]
         ]
 
     return top

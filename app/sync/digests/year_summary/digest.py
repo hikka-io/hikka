@@ -2,12 +2,13 @@ from app.sync.digests.utils import DateTimeEncoder, save_digests
 from app.common.utils import kyiv_to_utc, utc_to_kyiv
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from .generator import YearStatsGenerator
 from app.database import sessionmanager
+from app.utils import chunkify, utcnow
 from app.models import SystemTimestamp
 from sqlalchemy import select
 from datetime import datetime
-from app.utils import utcnow
 import json
 
 
@@ -22,12 +23,17 @@ async def generate_year_summary(session: AsyncSession, year: int):
     generator = YearStatsGenerator(session, start, end)
     result = await generator.calculate()
 
-    digests = {
-        user_id: json.loads(json.dumps(stats, cls=DateTimeEncoder))
-        for user_id, stats in result.items()
-    }
+    # Encoding every digest at once would hold second copy of whole year
+    for user_ids in chunkify(list(result), summary_constants.SAVE_BATCH_SIZE):
+        digests = {
+            user_id: json.loads(
+                json.dumps(result.pop(user_id), cls=DateTimeEncoder)
+            )
+            for user_id in user_ids
+        }
 
-    await save_digests(session, digest_name(year), digests)
+        await save_digests(session, digest_name(year), digests)
+
     await session.commit()
 
 

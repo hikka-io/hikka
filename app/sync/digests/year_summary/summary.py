@@ -2,6 +2,7 @@ from .activity import find_binges, summarize_activity, summarize_rhythm
 from .highlights import find_title_of_year, find_most_watched
 from .scores import find_changed_scores, summarize_scores
 from .contributions import summarize_contrib
+from . import constants as summary_constants
 from .community import summarize_community
 from app.common.utils import utc_to_kyiv
 from .reviews import summarize_reviews
@@ -13,18 +14,12 @@ from .lists import count_planned
 from .titles import title_ref
 from .top import find_top
 
-from .constants import (
-    MONTHLY_DISPLAY_LIMIT,
-    TRACKED_STATUSES,
-    SUMMARY_VERSION,
-    CONTENT_TYPES,
-    READING_TYPES,
-    MONTHS,
-)
-
 
 def group_by_type(user):
-    by_type = {content_type: [] for content_type in CONTENT_TYPES.values()}
+    by_type = {
+        content_type: []
+        for content_type in summary_constants.CONTENT_TYPES.values()
+    }
 
     for state in user["titles"].values():
         by_type[state["title"]["content_type"]].append(state)
@@ -36,7 +31,7 @@ def count_statuses(by_type):
     return {
         content_type: {
             status: sum(1 for state in states if status in state["statuses"])
-            for status in TRACKED_STATUSES
+            for status in summary_constants.TRACKED_STATUSES
         }
         for content_type, states in by_type.items()
     }
@@ -50,7 +45,7 @@ def status_ids(by_type):
                 for state in states
                 if status in state["statuses"]
             ]
-            for status in TRACKED_STATUSES
+            for status in summary_constants.TRACKED_STATUSES
         }
         for content_type, states in by_type.items()
     }
@@ -77,8 +72,12 @@ def collect_completed(by_type):
     completed_count = {}
 
     for content_type, states in by_type.items():
-        completed[content_type] = {month: [] for month in MONTHS}
-        completed_count[content_type] = {month: 0 for month in MONTHS}
+        completed[content_type] = {
+            month: [] for month in summary_constants.MONTHS
+        }
+        completed_count[content_type] = {
+            month: 0 for month in summary_constants.MONTHS
+        }
 
         finished = sorted(
             [state for state in states if state["complete_time"]],
@@ -86,10 +85,15 @@ def collect_completed(by_type):
         )
 
         for state in finished:
-            month = MONTHS[utc_to_kyiv(state["complete_time"]).month - 1]
+            month = summary_constants.MONTHS[
+                utc_to_kyiv(state["complete_time"]).month - 1
+            ]
             completed_count[content_type][month] += 1
 
-            if len(completed[content_type][month]) < MONTHLY_DISPLAY_LIMIT:
+            if (
+                len(completed[content_type][month])
+                < summary_constants.MONTHLY_DISPLAY_LIMIT
+            ):
                 completed[content_type][month].append(
                     title_ref(state["title"]) | {"date": state["complete_time"]}
                 )
@@ -110,7 +114,7 @@ def summarize(user, context):
     anime_by_month = time.get("anime_by_month", [0] * 12)
 
     stats = {
-        "version": SUMMARY_VERSION,
+        "version": summary_constants.SUMMARY_VERSION,
         "first_record": user["first_record"],
         "last_record": user["last_record"],
         "records_total": user["records_total"],
@@ -120,14 +124,14 @@ def summarize(user, context):
         "status": count_statuses(by_type),
         "score": summarize_score_range(by_type),
         "duration_total": time.get("anime_minutes", 0),
-        "duration_month": dict(zip(MONTHS, anime_by_month)),
+        "duration_month": dict(zip(summary_constants.MONTHS, anime_by_month)),
         "chapters_total": sum(
             sum(state["chapters"] for state in by_type[content_type])
-            for content_type in READING_TYPES
+            for content_type in summary_constants.READING_TYPES
         ),
         "volumes_total": sum(
             sum(state["volumes"] for state in by_type[content_type])
-            for content_type in READING_TYPES
+            for content_type in summary_constants.READING_TYPES
         ),
         "completed": completed,
         "completed_count": completed_count,

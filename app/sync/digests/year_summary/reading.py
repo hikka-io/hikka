@@ -2,17 +2,12 @@ from app.models import MangaAuthor, NovelAuthor, Person
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload
 from .titles import title_ref, ids_chunk_size
+from . import constants as summary_constants
 from .lists import list_score, list_status
 from collections import Counter
 from app.utils import chunkify
 from sqlalchemy import select
 
-from .constants import (
-    READING_TITLES_LIMIT,
-    CROSSOVERS_LIMIT,
-    READING_TYPES,
-    AUTHOR_ROLES,
-)
 
 author_models = {
     "manga": (MangaAuthor, "manga_id"),
@@ -94,7 +89,11 @@ def find_author(states, authors, persons):
         chapters,
         key=lambda ref: (
             -chapters[ref],
-            -sum(1 for role in AUTHOR_ROLES if role in roles[ref]),
+            -sum(
+                1
+                for role in summary_constants.AUTHOR_ROLES
+                if role in roles[ref]
+            ),
             "story" not in roles[ref],
             persons[ref]["slug"],
         ),
@@ -102,7 +101,11 @@ def find_author(states, authors, persons):
 
     return {
         "person": persons[person_ref],
-        "roles": [role for role in AUTHOR_ROLES if role in roles[person_ref]],
+        "roles": [
+            role
+            for role in summary_constants.AUTHOR_ROLES
+            if role in roles[person_ref]
+        ],
         "chapters": chapters[person_ref],
     }
 
@@ -126,7 +129,7 @@ def find_crossovers(by_type, user_list):
             "anime_at": anime["first_time"],
             "source_at": source["first_time"],
         }
-        for content_type in READING_TYPES
+        for content_type in summary_constants.READING_TYPES
         for source in by_type[content_type]
         for anime in anime_by_franchise.get(source["title"]["franchise_id"], [])
     ]
@@ -139,13 +142,13 @@ def find_crossovers(by_type, user_list):
         )
     )
 
-    return crossovers[:CROSSOVERS_LIMIT]
+    return crossovers[: summary_constants.CROSSOVERS_LIMIT]
 
 
 def summarize_reading(by_type, user_list, authors, persons):
     states = [
         state
-        for content_type in READING_TYPES
+        for content_type in summary_constants.READING_TYPES
         for state in by_type[content_type]
         if state["chapters"] or state["volumes"] or state["complete_time"]
     ]
@@ -180,7 +183,7 @@ def summarize_reading(by_type, user_list, authors, persons):
                 "status": list_status(user_list, state),
                 "has_anime": state["title"]["franchise_id"] in anime_franchises,
             }
-            for state in states[:READING_TITLES_LIMIT]
+            for state in states[: summary_constants.READING_TITLES_LIMIT]
         ],
     }
 

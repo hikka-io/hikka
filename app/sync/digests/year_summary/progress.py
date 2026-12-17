@@ -1,4 +1,4 @@
-from .constants import CHAPTER_MINUTES, VOLUME_MINUTES, PROGRESS_FIELDS
+from . import constants as summary_constants
 
 
 # Episodes, volumes and chapters added by history entry
@@ -12,9 +12,9 @@ def find_progress(history_entry):
         for field in ["rewatches", "rereads"]
     )
 
-    progress = {field: 0 for field in PROGRESS_FIELDS}
+    progress = {field: 0 for field in summary_constants.PROGRESS_FIELDS}
 
-    for field in PROGRESS_FIELDS:
+    for field in summary_constants.PROGRESS_FIELDS:
         if field not in after:
             continue
 
@@ -35,6 +35,9 @@ def estimate_minutes(content_type, title, progress):
         return progress["episodes"] * (title["duration"] or 0)
 
     if progress["chapters"]:
-        return progress["chapters"] * CHAPTER_MINUTES[content_type]
+        return (
+            progress["chapters"]
+            * summary_constants.CHAPTER_MINUTES[content_type]
+        )
 
-    return progress["volumes"] * VOLUME_MINUTES[content_type]
+    return progress["volumes"] * summary_constants.VOLUME_MINUTES[content_type]

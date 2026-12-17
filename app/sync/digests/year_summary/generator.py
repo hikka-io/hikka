@@ -5,9 +5,9 @@ from .franchises import fetch_franchise_parts, completed_franchises
 from .lists import fetch_list_counts, count_list_users, fetch_lists
 from .backfill import find_backfill_records, find_backfill_days
 from .persona import summarize_personas, find_traits, is_ranked
-from .constants import CONTENT_TYPES, DELETE_TYPES, BATCH_SIZE
 from .genres import fetch_genres, fetch_title_genres
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from .titles import fetch_titles, title_key
 from app.common.utils import utc_to_kyiv
 from .favourites import fetch_favourites
@@ -52,7 +52,7 @@ class YearStatsGenerator:
 
         user_ids = await self.fetch_user_ids()
 
-        for batch in chunkify(user_ids, BATCH_SIZE):
+        for batch in chunkify(user_ids, summary_constants.BATCH_SIZE):
             await self.process_batch(batch, context)
 
         contributions = await fetch_contributions(
@@ -113,7 +113,7 @@ class YearStatsGenerator:
             .filter(
                 History.created >= self.start,
                 History.created < self.end,
-                History.history_type.in_(list(CONTENT_TYPES)),
+                History.history_type.in_(list(summary_constants.CONTENT_TYPES)),
             )
             .distinct()
             .order_by(History.user_id)
@@ -137,7 +137,8 @@ class YearStatsGenerator:
                 History.created >= self.start,
                 History.created < self.end,
                 History.history_type.in_(
-                    list(CONTENT_TYPES) + list(DELETE_TYPES)
+                    list(summary_constants.CONTENT_TYPES)
+                    + list(summary_constants.DELETE_TYPES)
                 ),
             )
             .order_by(History.created.asc(), History.id.asc())

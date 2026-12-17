@@ -1,14 +1,7 @@
 from .progress import find_progress, estimate_minutes
+from . import constants as summary_constants
 from app.common.utils import utc_to_kyiv
 from collections import Counter
-
-from .constants import (
-    TRACKED_STATUSES,
-    PROGRESS_FIELDS,
-    CONTENT_TYPES,
-    DELETE_TYPES,
-    COMPLETED,
-)
 
 
 def new_user():
@@ -47,12 +40,12 @@ def replay_history(history, titles, backfill):
         user = users.setdefault(str(entry.user_id), new_user())
         content_ref = str(entry.target_id)
 
-        if entry.history_type in DELETE_TYPES:
-            content_type = DELETE_TYPES[entry.history_type]
+        if entry.history_type in summary_constants.DELETE_TYPES:
+            content_type = summary_constants.DELETE_TYPES[entry.history_type]
             user["titles"].pop((content_type, content_ref), None)
             continue
 
-        content_type = CONTENT_TYPES[entry.history_type]
+        content_type = summary_constants.CONTENT_TYPES[entry.history_type]
         title = titles[content_type].get(content_ref)
 
         if title is None or "after" not in entry.data:
@@ -85,13 +78,13 @@ def apply_entry(state, entry, backfill):
     if status is not None:
         # Only first completion counts, rewatches don't repeat it
         if (
-            status == COMPLETED
-            and before.get("status") != COMPLETED
+            status == summary_constants.COMPLETED
+            and before.get("status") != summary_constants.COMPLETED
             and state["complete_time"] is None
         ):
             state["complete_time"] = entry.created
 
-        if status in TRACKED_STATUSES:
+        if status in summary_constants.TRACKED_STATUSES:
             state["statuses"].add(status)
 
         state["status"] = status
@@ -109,7 +102,7 @@ def apply_entry(state, entry, backfill):
         state["title"]["content_type"], state["title"], progress
     )
 
-    for field in PROGRESS_FIELDS:
+    for field in summary_constants.PROGRESS_FIELDS:
         state[field] += progress[field]
 
     # Rewatch starts range from first episode

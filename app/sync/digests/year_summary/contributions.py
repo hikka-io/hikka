@@ -1,4 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from difflib import SequenceMatcher
 from sqlalchemy import select, func
 from datetime import datetime
@@ -11,11 +12,6 @@ from app.models import (
     Comment,
     History,
     Edit,
-)
-
-from .constants import (
-    DESCRIPTION_FIELDS,
-    TRANSLATION_SUFFIX,
 )
 
 
@@ -195,7 +191,9 @@ def is_translation(edit):
     before = edit.before or {}
 
     return any(
-        key.endswith(TRANSLATION_SUFFIX) and value and not before.get(key)
+        key.endswith(summary_constants.TRANSLATION_SUFFIX)
+        and value
+        and not before.get(key)
         for key, value in edit.after.items()
     )
 
@@ -226,7 +224,7 @@ def find_featured_edit(accepted):
     for edit in accepted:
         before = edit.before or {}
 
-        for field in DESCRIPTION_FIELDS:
+        for field in summary_constants.DESCRIPTION_FIELDS:
             if field not in edit.after:
                 continue
 

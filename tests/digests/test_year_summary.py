@@ -525,7 +525,7 @@ async def test_year_summary_reading_and_batches(
     await test_session.commit()
 
     # Every reader in own batch must not leak into another one
-    monkeypatch.setattr("app.sync.digests.year_summary.generator.BATCH_SIZE", 1)
+    monkeypatch.setattr("app.sync.digests.year_summary.constants.BATCH_SIZE", 1)
 
     await generate_year_summary(test_session, year)
 

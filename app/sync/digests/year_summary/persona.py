@@ -1,19 +1,6 @@
+from . import constants as summary_constants
 from collections import Counter
 from bisect import bisect_left
-
-from .constants import (
-    PERSONA_MIN_ACTIVE_DAYS,
-    PERSONA_MIN_COMPLETED,
-    SUFFIX_MIN_PERCENTILE,
-    BADGE_MIN_PERCENTILE,
-    TYPE_MIN_PERCENTILE,
-    BREADTH_TYPE_BONUS,
-    CRITIC_MIN_TITLES,
-    NIGHT_MIN_ACTIONS,
-    MAKER_MIN_EDITS,
-    VOICE_MIN_VOTES,
-    TRAITS,
-)
 
 
 # Share of values below given one, equal values share lowest rank
@@ -31,8 +18,8 @@ def is_ranked(stats, reader):
     active_days = stats.get("activity", {}).get("active_days", 0)
 
     return (
-        len(reader["completed"]) >= PERSONA_MIN_COMPLETED
-        and active_days >= PERSONA_MIN_ACTIVE_DAYS
+        len(reader["completed"]) >= summary_constants.PERSONA_MIN_COMPLETED
+        and active_days >= summary_constants.PERSONA_MIN_ACTIVE_DAYS
     )
 
 
@@ -48,13 +35,16 @@ def find_traits(stats, reader):
     accepted = edits.get("accepted", 0)
     traits = {}
 
-    if scores.get("compared", 0) >= CRITIC_MIN_TITLES:
+    if scores.get("compared", 0) >= summary_constants.CRITIC_MIN_TITLES:
         traits["critic"] = {"value": scores["mean_gap"]}
 
     if gems:
         traits["gems"] = {"value": gems["count"]}
 
-    if accepted >= MAKER_MIN_EDITS or reader["collections"]["public"]:
+    if (
+        accepted >= summary_constants.MAKER_MIN_EDITS
+        or reader["collections"]["public"]
+    ):
         traits["maker"] = {
             "value": accepted + favourites,
             "edits": accepted,
@@ -63,17 +53,19 @@ def find_traits(stats, reader):
 
     actions = sum(sum(row) for row in activity.get("heatmap", []))
 
-    if actions >= NIGHT_MIN_ACTIONS:
+    if actions >= summary_constants.NIGHT_MIN_ACTIONS:
         traits["night"] = {"value": activity["night_share"]}
 
-    if votes.get("received", 0) >= VOICE_MIN_VOTES:
+    if votes.get("received", 0) >= summary_constants.VOICE_MIN_VOTES:
         traits["voice"] = {"value": votes["received"]}
 
     genres = len(stats.get("taste", {}).get("genres", []))
     extra_types = max(len(reader["types"]) - 1, 0)
 
     traits["marathon"] = {"value": activity.get("streak", {}).get("length", 0)}
-    traits["breadth"] = {"value": genres + BREADTH_TYPE_BONUS * extra_types}
+    traits["breadth"] = {
+        "value": genres + summary_constants.BREADTH_TYPE_BONUS * extra_types
+    }
 
     return traits
 
@@ -93,7 +85,7 @@ def find_persona(traits, ranked_values):
                 ranked_values[key], rank_value(key, traits[key])
             )
         }
-        for key in TRAITS
+        for key in summary_constants.TRAITS
         if key in traits
     ]
 
@@ -102,17 +94,20 @@ def find_persona(traits, ranked_values):
     persona_type = None
     suffix = None
 
-    if strongest[0]["percentile"] >= TYPE_MIN_PERCENTILE:
+    if strongest[0]["percentile"] >= summary_constants.TYPE_MIN_PERCENTILE:
         persona_type = strongest[0]["key"]
 
-        if strongest[1]["percentile"] >= SUFFIX_MIN_PERCENTILE:
+        if (
+            strongest[1]["percentile"]
+            >= summary_constants.SUFFIX_MIN_PERCENTILE
+        ):
             suffix = strongest[1]["key"]
 
     badges = [
         trait["key"]
         for trait in strongest
         if trait["key"] not in [persona_type, suffix]
-        and trait["percentile"] >= BADGE_MIN_PERCENTILE
+        and trait["percentile"] >= summary_constants.BADGE_MIN_PERCENTILE
     ]
 
     return {
@@ -131,7 +126,7 @@ def summarize_personas(reader_traits):
             for traits in reader_traits.values()
             if key in traits
         )
-        for key in TRAITS
+        for key in summary_constants.TRAITS
     }
 
     personas = {

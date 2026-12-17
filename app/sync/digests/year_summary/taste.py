@@ -1,5 +1,5 @@
-from .constants import SOURCE_LABELS, SOURCE_OTHER, STUDIOS_LIMIT
 from .franchises import summarize_franchises
+from . import constants as summary_constants
 from collections import Counter
 
 
@@ -36,7 +36,7 @@ def summarize_studios(completed_anime):
 
     return [
         {"slug": slug, "name": names[slug], "count": count}
-        for slug, count in ranking[:STUDIOS_LIMIT]
+        for slug, count in ranking[: summary_constants.STUDIOS_LIMIT]
     ]
 
 
@@ -50,7 +50,9 @@ def summarize_taste(states, user_list, genres, title_genres, parts):
     ]
 
     sources = Counter(
-        SOURCE_LABELS.get(state["title"]["source"], SOURCE_OTHER)
+        summary_constants.SOURCE_LABELS.get(
+            state["title"]["source"], summary_constants.SOURCE_OTHER
+        )
         for state in completed_anime
         if state["title"]["source"]
     )

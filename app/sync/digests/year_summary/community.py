@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, or_
-from .constants import PARTNERS_LIMIT
+from . import constants as summary_constants
 from sqlalchemy.orm import aliased
 from collections import Counter
 from datetime import datetime
@@ -299,7 +299,9 @@ async def fetch_partners(
                 "replies": partner["replies"],
                 "content": contents[partner["contents"].most_common(1)[0][0]],
             }
-            for partner_id, partner in ranked[:PARTNERS_LIMIT]
+            for partner_id, partner in ranked[
+                : summary_constants.PARTNERS_LIMIT
+            ]
         ]
 
     return top_partners

@@ -1,5 +1,5 @@
-from .constants import REVIEW_VERDICTS, RECOMMENDED
 from sqlalchemy.ext.asyncio import AsyncSession
+from . import constants as summary_constants
 from .community import visible_comment
 from app.models import Comment, Review
 from datetime import datetime
@@ -46,7 +46,7 @@ def find_odd_review(reviews, changed):
     for review in reviews:
         change = changed.get(review["title_key"])
 
-        if review["recommended"] != RECOMMENDED or not change:
+        if review["recommended"] != summary_constants.RECOMMENDED or not change:
             continue
 
         drop = change["old"] - change["new"]
@@ -69,7 +69,7 @@ def summarize_reviews(reviews, changed):
         verdict: sum(
             1 for review in reviews if review["recommended"] == verdict
         )
-        for verdict in REVIEW_VERDICTS
+        for verdict in summary_constants.REVIEW_VERDICTS
     }
 
     if odd := find_odd_review(reviews, changed):

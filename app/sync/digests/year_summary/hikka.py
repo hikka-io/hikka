@@ -1,4 +1,4 @@
-from .constants import HIKKA_TOP_LIMIT, SOURCE_LABELS, SOURCE_OTHER
+from . import constants as summary_constants
 from .titles import title_ref, title_key
 from .persona import percent_rank
 from collections import Counter
@@ -31,7 +31,9 @@ def count_completions(totals, completed, title_genres):
 
         if title["source"]:
             totals["sources"][
-                SOURCE_LABELS.get(title["source"], SOURCE_OTHER)
+                summary_constants.SOURCE_LABELS.get(
+                    title["source"], summary_constants.SOURCE_OTHER
+                )
             ] += 1
 
 
@@ -62,7 +64,7 @@ def summarize_hikka(totals, readers, ranked, genres, list_users):
         "titles_median": statistics.median_low(completed_counts or [0]),
         "top": [
             (key, totals["anime"][key], completions[key])
-            for key in top[:HIKKA_TOP_LIMIT]
+            for key in top[: summary_constants.HIKKA_TOP_LIMIT]
         ],
         "genres": {
             genres[genre_id]["slug"]: share

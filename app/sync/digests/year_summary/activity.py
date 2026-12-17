@@ -1,18 +1,12 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import timedelta, datetime, date
+from . import constants as summary_constants
 from .popularity import find_popular
 from sqlalchemy import select, func
 from collections import Counter
 from .lists import list_score
 from .titles import title_ref
 from app.models import Log
-
-from .constants import (
-    ACTIVITY_LOG_TYPES,
-    MIN_BINGE_DAYS,
-    READING_TYPES,
-    NIGHT_HOURS,
-)
 
 
 # Runs of consecutive active Kyiv days
@@ -35,7 +29,7 @@ def find_binges(states):
     return [
         {"start_date": run[0], "end_date": run[-1], "count": len(run)}
         for run in find_runs(states)
-        if len(run) >= MIN_BINGE_DAYS
+        if len(run) >= summary_constants.MIN_BINGE_DAYS
     ]
 
 
@@ -64,7 +58,7 @@ def find_notes(states, user_list, list_counts):
     }
 
     for state in finished:
-        if state["title"]["content_type"] in READING_TYPES:
+        if state["title"]["content_type"] in summary_constants.READING_TYPES:
             notes["first_reading"] = completion_note(state, user_list)
             break
 
@@ -86,7 +80,7 @@ async def fetch_log_hours(
             Log.user_id.in_(user_ids),
             Log.created >= start,
             Log.created < end,
-            Log.log_type.in_(ACTIVITY_LOG_TYPES),
+            Log.log_type.in_(summary_constants.ACTIVITY_LOG_TYPES),
         )
         .group_by(Log.user_id, hour)
     )
@@ -114,7 +108,9 @@ def summarize_rhythm(log_hours, backfill_days):
     if not total:
         return {}
 
-    night = sum(row[hour] for row in heatmap for hour in NIGHT_HOURS)
+    night = sum(
+        row[hour] for row in heatmap for hour in summary_constants.NIGHT_HOURS
+    )
 
     return {"heatmap": heatmap, "night_share": round(night / total, 3)}
 

@@ -1,11 +1,6 @@
+from . import constants as summary_constants
 from .lists import list_score, list_count
 from .titles import title_ref
-
-from .constants import (
-    GEM_LIST_SHARE,
-    GEM_MIN_SCORE,
-    GEMS_LIMIT,
-)
 
 
 # Completed title held in most lists
@@ -35,7 +30,7 @@ def find_gem_candidates(states, user_list, list_counts):
 
         score = list_score(user_list, state)
 
-        if score < GEM_MIN_SCORE:
+        if score < summary_constants.GEM_MIN_SCORE:
             continue
 
         candidates.append(
@@ -63,7 +58,9 @@ def find_gem_cutoffs(completions, list_counts):
 
     for content_type, counts in counts_by_type.items():
         counts.sort()
-        cutoffs[content_type] = counts[int((len(counts) - 1) * GEM_LIST_SHARE)]
+        cutoffs[content_type] = counts[
+            int((len(counts) - 1) * summary_constants.GEM_LIST_SHARE)
+        ]
 
     return cutoffs
 
@@ -83,4 +80,4 @@ def summarize_gems(candidates, cutoffs):
     if not gems:
         return {}
 
-    return {"count": len(gems), "titles": gems[:GEMS_LIMIT]}
+    return {"count": len(gems), "titles": gems[: summary_constants.GEMS_LIMIT]}

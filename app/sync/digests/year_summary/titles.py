@@ -1,10 +1,11 @@
 from app.models import Anime, Manga, Novel, Company, CompanyAnime
-from .constants import CONTENT_TYPES, NATIVE_SCORE_MIN_VOTES
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload
+from . import constants as summary_constants
 from app.utils import chunkify
 from sqlalchemy import select
 from app import constants
+
 
 content_models = {"anime": Anime, "manga": Manga, "novel": Novel}
 
@@ -58,7 +59,9 @@ def title_key(title):
 
 
 def native_score_used(title):
-    return (title["native_scored_by"] or 0) >= NATIVE_SCORE_MIN_VOTES
+    return (
+        title["native_scored_by"] or 0
+    ) >= summary_constants.NATIVE_SCORE_MIN_VOTES
 
 
 def community_score(title):
@@ -126,7 +129,7 @@ async def fetch_titles(session: AsyncSession, history):
     ids = {content_type: set() for content_type in content_models}
 
     for entry in history:
-        content_type = CONTENT_TYPES.get(entry.history_type)
+        content_type = summary_constants.CONTENT_TYPES.get(entry.history_type)
 
         if content_type:
             ids[content_type].add(entry.target_id)

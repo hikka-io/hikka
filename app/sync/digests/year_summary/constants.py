@@ -6,6 +6,9 @@ SUMMARY_VERSION = 2
 # Readers replayed together, keeps memory flat on busy years
 BATCH_SIZE = 500
 
+# Digests encoded and saved together
+SAVE_BATCH_SIZE = 100
+
 # Days with more minutes of watching and reading are treated as backfill
 BACKFILL_DAY_LIMIT = 18 * 60
 

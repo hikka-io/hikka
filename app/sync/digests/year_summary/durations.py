@@ -1,4 +1,4 @@
-from .constants import READING_TYPES
+from . import constants as summary_constants
 
 
 def sum_months(states):
@@ -19,7 +19,7 @@ def summarize_time(by_type):
         time["anime_by_month"] = sum_months(anime)
         time["episodes"] = episodes
 
-    for content_type in READING_TYPES:
+    for content_type in summary_constants.READING_TYPES:
         states = by_type[content_type]
         chapters = sum(state["chapters"] for state in states)
         volumes = sum(state["volumes"] for state in states)

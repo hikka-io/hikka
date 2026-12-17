@@ -1,23 +1,13 @@
 from .titles import content_models, ids_chunk_size, title_info, title_ref
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload
+from . import constants as summary_constants
 from .lists import list_entry, list_score
 from sqlalchemy import select, or_
 from collections import Counter
 from app.utils import chunkify
 from datetime import datetime
 from app import constants
-
-from .constants import (
-    FRANCHISE_SKIP_MEDIA_TYPES,
-    FRANCHISE_PARTS_LIMIT,
-    FRANCHISES_LIMIT,
-    PART_EARLIER,
-    PART_OUTSIDE,
-    PART_LISTED,
-    COMPLETED,
-    PART_NEW,
-)
 
 
 # Franchises of titles completed in period by anyone in batch
@@ -59,7 +49,9 @@ async def fetch_franchise_parts(session: AsyncSession, franchise_ids):
                 query = query.filter(
                     or_(
                         model.media_type.is_(None),
-                        model.media_type.not_in(FRANCHISE_SKIP_MEDIA_TYPES),
+                        model.media_type.not_in(
+                            summary_constants.FRANCHISE_SKIP_MEDIA_TYPES
+                        ),
                     )
                 )
 
@@ -97,18 +89,18 @@ def summarize_parts(franchise_parts, user_list, completed_now):
         status = None
 
         if title_key in completed_now:
-            part_state = PART_NEW
+            part_state = summary_constants.PART_NEW
             score = list_score(user_list, completed_now[title_key])
 
-        elif entry and entry["status"] == COMPLETED:
-            part_state = PART_EARLIER
+        elif entry and entry["status"] == summary_constants.COMPLETED:
+            part_state = summary_constants.PART_EARLIER
 
         elif entry:
-            part_state = PART_LISTED
+            part_state = summary_constants.PART_LISTED
             status = entry["status"]
 
         else:
-            part_state = PART_OUTSIDE
+            part_state = summary_constants.PART_OUTSIDE
 
         entries.append(
             {
@@ -126,19 +118,19 @@ def summarize_parts(franchise_parts, user_list, completed_now):
 
 # Parts from user's list stay, rest are filled in release order
 def cap_parts(entries):
-    if len(entries) <= FRANCHISE_PARTS_LIMIT:
+    if len(entries) <= summary_constants.FRANCHISE_PARTS_LIMIT:
         return entries
 
     kept = set(
         [
             index
             for index, entry in enumerate(entries)
-            if entry["state"] != PART_OUTSIDE
-        ][:FRANCHISE_PARTS_LIMIT]
+            if entry["state"] != summary_constants.PART_OUTSIDE
+        ][: summary_constants.FRANCHISE_PARTS_LIMIT]
     )
 
     for index in range(len(entries)):
-        if len(kept) >= FRANCHISE_PARTS_LIMIT:
+        if len(kept) >= summary_constants.FRANCHISE_PARTS_LIMIT:
             break
 
         kept.add(index)
@@ -182,9 +174,10 @@ def summarize_franchises(states, user_list, parts):
         rows.append(
             {
                 "name": franchise_name(parts[franchise_id]),
-                "done": states_count[PART_NEW] + states_count[PART_EARLIER],
-                "new": states_count[PART_NEW],
-                "earlier": states_count[PART_EARLIER],
+                "done": states_count[summary_constants.PART_NEW]
+                + states_count[summary_constants.PART_EARLIER],
+                "new": states_count[summary_constants.PART_NEW],
+                "earlier": states_count[summary_constants.PART_EARLIER],
                 "minutes": minutes[franchise_id],
                 "entries": entries,
             }
@@ -210,6 +203,6 @@ def summarize_franchises(states, user_list, parts):
                 "total": len(row["entries"]),
                 "parts": cap_parts(row["entries"]),
             }
-            for row in ranking[:FRANCHISES_LIMIT]
+            for row in ranking[: summary_constants.FRANCHISES_LIMIT]
         ],
     }
