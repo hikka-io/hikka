@@ -6,6 +6,7 @@ from app import constants
 from uuid import UUID
 
 from app.models import (
+    CommentContainer,
     Notification,
     Collection,
     AnimeWatch,
@@ -133,6 +134,14 @@ async def get_article(session, content_id):
             Article.deleted == False,  # noqa: E712
         )
         .options(joinedload(Article.author))
+    )
+
+
+async def get_container(session, content_id):
+    return await session.scalar(
+        select(CommentContainer)
+        .filter(CommentContainer.id == content_id)
+        .options(joinedload(CommentContainer.user))
     )
 
 

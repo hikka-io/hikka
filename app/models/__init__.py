@@ -28,6 +28,7 @@ from .edit.edit import Edit
 
 from .comments.comment import CollectionComment
 from .comments.comment import CharacterComment
+from .comments.comment import ContainerComment
 from .comments.comment import ArticleComment
 from .comments.comment import PersonComment
 from .comments.comment import AnimeComment
@@ -35,6 +36,8 @@ from .comments.comment import MangaComment
 from .comments.comment import NovelComment
 from .comments.comment import EditComment
 from .comments.comment import Comment
+
+from .comments.container import CommentContainer
 
 from .review.review import AnimeReview
 from .review.review import MangaReview
@@ -142,6 +145,7 @@ __all__ = [
     "Edit",
     "CollectionComment",
     "CharacterComment",
+    "ContainerComment",
     "ArticleComment",
     "PersonComment",
     "AnimeComment",
@@ -149,6 +153,7 @@ __all__ = [
     "NovelComment",
     "EditComment",
     "Comment",
+    "CommentContainer",
     "AnimeReview",
     "MangaReview",
     "NovelReview",

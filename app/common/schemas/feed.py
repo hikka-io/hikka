@@ -35,6 +35,7 @@ CommentContentTypes = Literal[
     constants.CONTENT_SYSTEM_EDIT,
     constants.CONTENT_COLLECTION,
     constants.CONTENT_CHARACTER,
+    constants.CONTENT_CONTAINER,
     constants.CONTENT_ARTICLE,
     constants.CONTENT_PERSON,
     constants.CONTENT_ANIME,

@@ -15,6 +15,7 @@ from enum import Enum
 class CommentContentTypeEnum(str, Enum):
     content_collection = constants.CONTENT_COLLECTION
     content_character = constants.CONTENT_CHARACTER
+    content_container = constants.CONTENT_CONTAINER
     content_edit = constants.CONTENT_SYSTEM_EDIT
     content_article = constants.CONTENT_ARTICLE
     content_person = constants.CONTENT_PERSON

@@ -240,6 +240,67 @@ async def generate_comment_write(session: AsyncSession, log: Log):
 
         session.add(notification)
 
+    # Create notification for owner of the container
+    if (
+        comment.depth == 1
+        and comment.content_type == constants.CONTENT_CONTAINER
+    ):
+        notification_type = constants.NOTIFICATION_CONTAINER_COMMENT
+
+        # If container is gone for some reason, just continue on
+        if not (
+            container := await service.get_container(
+                session, comment.content_id
+            )
+        ):
+            return
+
+        if not container.user:
+            return
+
+        # Stop if user wishes to ignore this type of notifications
+        if notification_type in container.user.ignored_notifications:
+            return
+
+        if container.user == comment.author:
+            return
+
+        # Do not create notification if we already did that
+        if await service.get_notification(
+            session,
+            container.user_id,
+            log.id,
+            notification_type,
+        ):
+            return
+
+        notification = Notification(
+            **{
+                "notification_type": notification_type,
+                "user_id": container.user_id,
+                "created": log.created,
+                "updated": log.created,
+                "log_id": log.id,
+                "seen": False,
+                "data": {
+                    "slug": container.slug,
+                    "content_type": comment.content_type,
+                    "container_type": container.container_type,
+                    "container_data": container.data,
+                    "container_title": container.title,
+                    "comment_reference": comment.reference,
+                    "comment_depth": comment.depth,
+                    "comment_text": comment.text,
+                    "base_comment_reference": path_to_uuid(comment.path[0]),
+                    "username": comment.author.username,
+                    "avatar": comment.author.avatar,
+                },
+                "initiator_user_id": comment.author.id,
+            }
+        )
+
+        session.add(notification)
+
     # Create notification for the author replied comment
     if comment.depth > 1:
         notification_type = constants.NOTIFICATION_COMMENT_REPLY

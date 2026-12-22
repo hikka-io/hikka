@@ -34,6 +34,7 @@ from app.models import (
     CollectionContent,
     CollectionComment,
     CharacterComment,
+    ContainerComment,
     ArticleComment,
     PersonComment,
     CharacterEdit,
@@ -61,6 +62,7 @@ from app.models import (
 content_type_to_comment_class: dict[str, type[Comment]] = {
     constants.CONTENT_COLLECTION: CollectionComment,
     constants.CONTENT_CHARACTER: CharacterComment,
+    constants.CONTENT_CONTAINER: ContainerComment,
     constants.CONTENT_SYSTEM_EDIT: EditComment,
     constants.CONTENT_ARTICLE: ArticleComment,
     constants.CONTENT_PERSON: PersonComment,
@@ -727,6 +729,7 @@ async def generate_preview(
         .options(
             immediateload(CollectionComment.content),
             immediateload(CharacterComment.content),
+            immediateload(ContainerComment.content),
             immediateload(ArticleComment.content),
             immediateload(PersonComment.content),
             immediateload(AnimeComment.content),
@@ -777,6 +780,9 @@ async def generate_preview(
     if isinstance(comment, ArticleComment):
         title = comment.content.title
 
+    if isinstance(comment, ContainerComment):
+        title = comment.content.title
+
     if isinstance(comment, EditComment):
         # This is horrible hack, but we need this to prevent SQLAlchemy bug
         # For some reason edit content is not loaded sometimes
@@ -823,11 +829,18 @@ async def generate_preview(
 
         title = collection_content.collection.title
 
-    original_comment.preview = {
+    preview = {
         "title": title,
         "image": image,
         "slug": slug,
     }
+
+    # Tells which page comments of this container belong to
+    if isinstance(comment, ContainerComment):
+        preview["container_type"] = comment.content.container_type
+        preview["container_data"] = comment.content.data
+
+    original_comment.preview = preview
 
     session.add(original_comment)
     await session.commit()

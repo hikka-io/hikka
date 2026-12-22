@@ -190,3 +190,14 @@ class ArticleComment(Comment):
         primaryjoin="Article.id == ArticleComment.content_id",
         foreign_keys="ArticleComment.content_id",
     )
+
+
+class ContainerComment(Comment):
+    __mapper_args__ = {
+        "polymorphic_identity": "container",
+    }
+
+    content: Mapped["CommentContainer"] = relationship(
+        primaryjoin="CommentContainer.id == ContainerComment.content_id",
+        foreign_keys="ContainerComment.content_id",
+    )

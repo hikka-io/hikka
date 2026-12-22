@@ -1,4 +1,3 @@
-from app.models import User, UserOAuth, AuthToken, Client, SystemTimestamp
 from app.common.auth.service import normalize_email
 from app.utils import hash_token, new_token, utcnow
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,10 +7,19 @@ from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.inspection import inspect
 from datetime import datetime, timedelta
 from sqlalchemy import select, delete
-from app.models import SyncFailure
 from app import constants
 import aiofiles
 import json
+
+from app.models import (
+    CommentContainer,
+    SystemTimestamp,
+    SyncFailure,
+    AuthToken,
+    UserOAuth,
+    Client,
+    User,
+)
 
 
 async def load_json(path):
@@ -181,4 +189,18 @@ def history_entry(model, user, target, created, before=None, after=None):
         updated=created,
         used_logs=[],
         data=data,
+    )
+
+
+def year_summary_container(user, year=2026):
+    now = utcnow()
+
+    return CommentContainer(
+        container_type=constants.CONTAINER_YEAR_SUMMARY,
+        title=f"Підсумки {year} року / {user.username}",
+        name=f"year-summary-{year}",
+        data={"username": user.username, "year": year},
+        user_id=user.id,
+        created=now,
+        updated=now,
     )

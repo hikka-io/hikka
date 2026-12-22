@@ -12,7 +12,14 @@ class DigestPrivacyResponse(CustomModel):
     private: bool
 
 
+class DigestContainerResponse(CustomModel):
+    container_type: str
+    comments_count: int
+    slug: str
+
+
 class DigestResponse(DigestPrivacyResponse):
+    container: DigestContainerResponse | None
     created: datetime_pd
     updated: datetime_pd
     data: dict

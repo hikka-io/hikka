@@ -11,6 +11,7 @@ class NotificationTypeEnum(str, Enum):
     comment_tag = constants.NOTIFICATION_COMMENT_TAG
     collection_comment = constants.NOTIFICATION_COLLECTION_COMMENT
     article_comment = constants.NOTIFICATION_ARTICLE_COMMENT
+    container_comment = constants.NOTIFICATION_CONTAINER_COMMENT
     collection_vote = constants.NOTIFICATION_COLLECTION_VOTE
     article_vote = constants.NOTIFICATION_ARTICLE_VOTE
     edit_comment = constants.NOTIFICATION_EDIT_COMMENT

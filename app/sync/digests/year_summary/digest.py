@@ -1,4 +1,5 @@
 from app.sync.digests.utils import DateTimeEncoder, save_digests
+from .containers import update_container_titles, save_containers
 from app.common.utils import kyiv_to_utc, utc_to_kyiv
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,6 +52,7 @@ async def generate_year_summary(session: AsyncSession, year: int):
         }
 
         await save_digests(session, digest_name(year), digests)
+        await save_containers(session, digest_name(year), year, user_ids)
 
     await delete_stale_digests(session, year, user_refs)
     await session.commit()
@@ -93,10 +95,12 @@ async def freeze_year_summary(session: AsyncSession, year: int):
 async def digest_year_summary():
     now = utcnow()
 
-    if not (year := summary_year(now)):
-        return
-
     async with sessionmanager.session() as session:
+        await update_container_titles(session)
+
+        if not (year := summary_year(now)):
+            return
+
         if await is_frozen(session, year):
             return
 

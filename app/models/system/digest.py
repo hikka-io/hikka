@@ -18,6 +18,18 @@ class Digest(Base, CreatedMixin, UpdatedMixin):
     user_id = mapped_column(ForeignKey("service_users.id"))
     user: Mapped["User"] = relationship(foreign_keys=[user_id])
 
+    # Container has same user and name as its digest
+    container: Mapped["CommentContainer"] = relationship(
+        primaryjoin=(
+            "and_("
+            "CommentContainer.user_id == Digest.user_id, "
+            "CommentContainer.name == Digest.name)"
+        ),
+        foreign_keys="[CommentContainer.user_id, CommentContainer.name]",
+        uselist=False,
+        viewonly=True,
+    )
+
     __table_args__ = (
         Index("idx_user_digest_lookup", "user_id", "name", unique=True),
     )

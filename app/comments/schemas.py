@@ -9,6 +9,7 @@ from app import utils
 from uuid import UUID
 
 from app.models import (
+    CommentContainer,
     Collection,
     Character,
     Article,
@@ -22,7 +23,15 @@ from app.models import (
 
 # Types
 CommentableType = (
-    Collection | Character | Article | Person | Anime | Manga | Novel | Edit
+    CommentContainer
+    | Collection
+    | Character
+    | Article
+    | Person
+    | Anime
+    | Manga
+    | Novel
+    | Edit
 )
 
 CommentType = Literal["all", "comment", "review"]

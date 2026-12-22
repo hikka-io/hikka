@@ -21,6 +21,7 @@ from app.utils import (
 )
 
 from app.models import (
+    CommentContainer,
     SystemTimestamp,
     EmailMessage,
     Collection,
@@ -46,6 +47,7 @@ from app.models import (
 
 
 content_type_to_content_class = {
+    constants.CONTENT_CONTAINER: CommentContainer,
     constants.CONTENT_COLLECTION: Collection,
     constants.CONTENT_CHARACTER: Character,
     constants.CONTENT_SYSTEM_EDIT: Edit,
@@ -88,9 +90,12 @@ async def get_content_by_slug(
 
         query = query.filter(content_model.edit_id == int(slug))
 
-    # Special case for collection
-    # Since collections don't have slugs we use their id instead
-    elif content_type == constants.CONTENT_COLLECTION:
+    # Special case for collection and comment container
+    # Since they don't have slugs we use their id instead
+    elif content_type in [
+        constants.CONTENT_COLLECTION,
+        constants.CONTENT_CONTAINER,
+    ]:
         if not is_uuid(slug):
             return None
 
