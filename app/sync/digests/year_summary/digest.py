@@ -1,5 +1,4 @@
 from app.sync.digests.utils import DateTimeEncoder, save_digests
-from .containers import update_container_titles, save_containers
 from app.common.utils import kyiv_to_utc, utc_to_kyiv
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +10,12 @@ from app.utils import chunkify, utcnow
 from sqlalchemy import select, delete
 from datetime import datetime
 import json
+
+from .containers import (
+    update_comments_privacy,
+    update_container_titles,
+    save_containers,
+)
 
 
 def digest_name(year):
@@ -55,6 +60,7 @@ async def generate_year_summary(session: AsyncSession, year: int):
         await save_containers(session, digest_name(year), year, user_ids)
 
     await delete_stale_digests(session, year, user_refs)
+    await update_comments_privacy(session, digest_name(year))
     await session.commit()
 
 

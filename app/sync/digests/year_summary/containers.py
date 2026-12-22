@@ -1,9 +1,15 @@
-from app.models import CommentContainer, ContainerComment, User
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func, and_
 from app.utils import utcnow
 from app import constants
+
+from app.models import (
+    CommentContainer,
+    ContainerComment,
+    Digest,
+    User,
+)
 
 
 def container_info(year, username):
@@ -39,6 +45,37 @@ async def save_containers(session: AsyncSession, name: str, year, user_ids):
         .on_conflict_do_nothing(
             index_elements=[CommentContainer.user_id, CommentContainer.name],
         )
+    )
+
+
+# Deleted summary counts as private because that's how it comes back
+async def update_comments_privacy(session: AsyncSession, name: str):
+    containers = (
+        select(
+            CommentContainer.id,
+            func.coalesce(Digest.private, True).label("private"),
+        )
+        .outerjoin(
+            Digest,
+            and_(
+                Digest.user_id == CommentContainer.user_id,
+                Digest.name == CommentContainer.name,
+            ),
+        )
+        .filter(
+            CommentContainer.container_type == constants.CONTAINER_YEAR_SUMMARY,
+            CommentContainer.name == name,
+        )
+        .subquery()
+    )
+
+    await session.execute(
+        update(ContainerComment)
+        .filter(
+            ContainerComment.content_id == containers.c.id,
+            ContainerComment.private != containers.c.private,
+        )
+        .values(private=containers.c.private)
     )
 
 

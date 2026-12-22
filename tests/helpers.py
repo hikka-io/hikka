@@ -18,6 +18,7 @@ from app.models import (
     AuthToken,
     UserOAuth,
     Client,
+    Digest,
     User,
 )
 
@@ -189,6 +190,19 @@ def history_entry(model, user, target, created, before=None, after=None):
         updated=created,
         used_logs=[],
         data=data,
+    )
+
+
+def year_summary_digest(user, year=2026, private=False):
+    now = utcnow()
+
+    return Digest(
+        name=f"year-summary-{year}",
+        user_id=user.id,
+        private=private,
+        created=now,
+        updated=now,
+        data={},
     )
 
 

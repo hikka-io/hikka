@@ -109,6 +109,7 @@ async def test_container_comments_feed(
     client, create_test_user, get_test_token, test_session
 ):
     container = helpers.year_summary_container(create_test_user)
+    test_session.add(helpers.year_summary_digest(create_test_user))
     test_session.add(container)
     await test_session.commit()
 

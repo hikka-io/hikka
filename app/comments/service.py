@@ -216,16 +216,20 @@ async def create_comment(
         if visibility == constants.COLLECTION_PRIVATE:
             comment.private = True
 
-    # Container of private digest stays open but out of feed
-    if content_type == constants.CONTENT_CONTAINER:
-        comment.private = bool(
-            await session.scalar(
-                select(Digest.private).filter(
-                    Digest.user_id == content.user_id,
-                    Digest.name == content.name,
-                )
+    # Only comments of public year summaries get to feed
+    if (
+        content_type == constants.CONTENT_CONTAINER
+        and content.container_type == constants.CONTAINER_YEAR_SUMMARY
+    ):
+        public_digest = await session.scalar(
+            select(Digest.id).filter(
+                Digest.private == False,  # noqa: E712
+                Digest.user_id == content.user_id,
+                Digest.name == content.name,
             )
         )
+
+        comment.private = public_digest is None
 
     ltree_id = Ltree(uuid_to_path(comment.id))
     comment.path = ltree_id if parent is None else parent.path + ltree_id

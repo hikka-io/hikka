@@ -159,7 +159,16 @@ async def test_container_title_after_rename(
 ):
     container = helpers.year_summary_container(create_test_user)
     other_container = helpers.year_summary_container(create_dummy_user)
-    test_session.add_all([container, other_container])
+
+    test_session.add_all(
+        [
+            helpers.year_summary_digest(create_test_user),
+            helpers.year_summary_digest(create_dummy_user),
+            other_container,
+            container,
+        ]
+    )
+
     await test_session.commit()
 
     for entry in [container, other_container]:
@@ -230,23 +239,13 @@ async def test_container_comments_private_digest(
 ):
     container = helpers.year_summary_container(create_test_user)
     other_container = helpers.year_summary_container(create_dummy_user)
-    now = datetime(2026, 12, 1)
 
     test_session.add_all(
         [
-            container,
+            helpers.year_summary_digest(create_test_user),
+            helpers.year_summary_digest(create_dummy_user),
             other_container,
-            *[
-                Digest(
-                    name="year-summary-2026",
-                    user_id=user.id,
-                    private=False,
-                    created=now,
-                    updated=now,
-                    data={},
-                )
-                for user in [create_test_user, create_dummy_user]
-            ],
+            container,
         ]
     )
 
@@ -304,3 +303,89 @@ async def test_container_comments_private_digest(
     await generate_feed_session(test_session)
     assert await feed_references() == {first, second, other}
     assert await user_references() == {first, second, other}
+
+
+async def test_container_comments_deleted_digest(
+    client,
+    aggregator_anime,
+    create_test_user,
+    create_dummy_user,
+    get_test_token,
+    get_dummy_token,
+    test_session,
+):
+    anime = await test_session.scalar(select(Anime).order_by(Anime.slug.asc()))
+
+    def reader_history(user):
+        return helpers.history_entry(
+            WatchHistory,
+            user,
+            anime,
+            datetime(2026, 1, 2, 12),
+            after={"status": "watching", "episodes": 1},
+        )
+
+    container = helpers.year_summary_container(create_test_user)
+    other_container = helpers.year_summary_container(create_dummy_user)
+
+    test_session.add_all(
+        [
+            helpers.year_summary_digest(create_test_user),
+            helpers.year_summary_digest(create_dummy_user),
+            reader_history(create_test_user),
+            reader_history(create_dummy_user),
+            other_container,
+            container,
+        ]
+    )
+
+    await test_session.commit()
+
+    async def write_comment(slug):
+        response = await request_comments_write(
+            client, get_dummy_token, "container", slug, "Nice year"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        return response.json()["reference"]
+
+    async def feed_references():
+        await generate_feed_session(test_session)
+        response = await request_feed(client)
+        return {entry["reference"] for entry in response.json()}
+
+    first = await write_comment(container.slug)
+    other = await write_comment(other_container.slug)
+
+    # Comments of public summaries survive nightly run
+    await generate_year_summary(test_session, 2026)
+    assert await feed_references() == {first, other}
+
+    await test_session.execute(
+        delete(WatchHistory).filter(WatchHistory.user == create_test_user)
+    )
+
+    await test_session.commit()
+    await generate_year_summary(test_session, 2026)
+    assert await feed_references() == {other}
+
+    # New comments don't get to feed while there is no summary
+    second = await write_comment(container.slug)
+    assert await feed_references() == {other}
+
+    # Summary comes back private
+    test_session.add(reader_history(create_test_user))
+    await test_session.commit()
+    await generate_year_summary(test_session, 2026)
+    assert await feed_references() == {other}
+
+    # Page itself still has all of them
+    response = await request_comments_list(client, "container", container.slug)
+    references = {entry["reference"] for entry in response.json()["list"]}
+    assert references == {first, second}
+
+    await request_digest_privacy(
+        client, "year-summary-2026", False, get_test_token
+    )
+
+    assert await feed_references() == {first, second, other}
