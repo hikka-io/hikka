@@ -1,11 +1,17 @@
-from client_requests import request_comments_latest
 from app.sync.digests.year_summary import generate_year_summary
 from app.sync.digests.year_summary import digest_year_summary
+from client_requests import request_comments_latest
+from client_requests import request_comments_thread
+from client_requests import request_digest_privacy
 from client_requests import request_comments_write
+from client_requests import request_comments_list
+from client_requests import request_comments_user
+from app.sync.feed import generate_feed_session
+from client_requests.feed import request_feed
 from client_requests import request_digest
 from sqlalchemy import select, delete
-from fastapi import status
 from datetime import datetime
+from fastapi import status
 from app import constants
 import helpers
 
@@ -212,3 +218,89 @@ async def test_container_title_after_rename(
     for comment in comments:
         await test_session.refresh(comment)
         assert comment.updated == updated[comment.id]
+
+
+async def test_container_comments_private_digest(
+    client,
+    create_test_user,
+    create_dummy_user,
+    get_test_token,
+    get_dummy_token,
+    test_session,
+):
+    container = helpers.year_summary_container(create_test_user)
+    other_container = helpers.year_summary_container(create_dummy_user)
+    now = datetime(2026, 12, 1)
+
+    test_session.add_all(
+        [
+            container,
+            other_container,
+            *[
+                Digest(
+                    name="year-summary-2026",
+                    user_id=user.id,
+                    private=False,
+                    created=now,
+                    updated=now,
+                    data={},
+                )
+                for user in [create_test_user, create_dummy_user]
+            ],
+        ]
+    )
+
+    await test_session.commit()
+
+    async def write_comment(slug):
+        response = await request_comments_write(
+            client, get_dummy_token, "container", slug, "Nice year"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        return response.json()["reference"]
+
+    async def feed_references():
+        response = await request_feed(client)
+        return {entry["reference"] for entry in response.json()}
+
+    async def user_references():
+        response = await request_comments_user(client, "dummy")
+        return {entry["reference"] for entry in response.json()["list"]}
+
+    first = await write_comment(container.slug)
+    other = await write_comment(other_container.slug)
+
+    await generate_feed_session(test_session)
+    assert await feed_references() == {first, other}
+
+    # Comments leave feed right away, summaries of others aren't affected
+    await request_digest_privacy(
+        client, "year-summary-2026", True, get_test_token
+    )
+
+    assert await feed_references() == {other}
+    assert await user_references() == {other}
+
+    # New comments on private summary don't get there either
+    second = await write_comment(container.slug)
+    await generate_feed_session(test_session)
+
+    assert await feed_references() == {other}
+    assert await user_references() == {other}
+
+    # Page itself still has all of them
+    response = await request_comments_list(client, "container", container.slug)
+    references = {entry["reference"] for entry in response.json()["list"]}
+    assert references == {first, second}
+
+    response = await request_comments_thread(client, first, get_dummy_token)
+    assert response.status_code == status.HTTP_200_OK
+
+    await request_digest_privacy(
+        client, "year-summary-2026", False, get_test_token
+    )
+
+    await generate_feed_session(test_session)
+    assert await feed_references() == {first, second, other}
+    assert await user_references() == {first, second, other}

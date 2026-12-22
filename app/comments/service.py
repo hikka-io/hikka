@@ -49,6 +49,7 @@ from app.models import (
     NovelEdit,
     Character,
     Comment,
+    Digest,
     Review,
     Person,
     Anime,
@@ -214,6 +215,17 @@ async def create_comment(
 
         if visibility == constants.COLLECTION_PRIVATE:
             comment.private = True
+
+    # Container of private digest stays open but out of feed
+    if content_type == constants.CONTENT_CONTAINER:
+        comment.private = bool(
+            await session.scalar(
+                select(Digest.private).filter(
+                    Digest.user_id == content.user_id,
+                    Digest.name == content.name,
+                )
+            )
+        )
 
     ltree_id = Ltree(uuid_to_path(comment.id))
     comment.path = ltree_id if parent is None else parent.path + ltree_id
