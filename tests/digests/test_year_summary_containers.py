@@ -8,6 +8,7 @@ from client_requests import request_comments_list
 from client_requests import request_comments_user
 from app.sync.feed import generate_feed_session
 from client_requests.feed import request_feed
+from client_requests import request_profile
 from client_requests import request_digest
 from sqlalchemy import select, delete
 from datetime import datetime
@@ -354,6 +355,15 @@ async def test_container_comments_deleted_digest(
         response = await request_feed(client)
         return {entry["reference"] for entry in response.json()}
 
+    async def fetch_flags(username):
+        response = await request_profile(client, username)
+        return response.json()["flags"]
+
+    create_dummy_user.flags = ["year-summary-2026"]
+    create_test_user.flags = ["year-summary-2026", "year-summary-2027"]
+    test_session.add_all([create_dummy_user, create_test_user])
+    await test_session.commit()
+
     first = await write_comment(container.slug)
     other = await write_comment(other_container.slug)
 
@@ -369,6 +379,10 @@ async def test_container_comments_deleted_digest(
     await generate_year_summary(test_session, 2026)
     assert await feed_references() == {other}
 
+    # Flag goes away together with summary
+    assert await fetch_flags("testuser") == ["year-summary-2027"]
+    assert await fetch_flags("dummy") == ["year-summary-2026"]
+
     # New comments don't get to feed while there is no summary
     second = await write_comment(container.slug)
     assert await feed_references() == {other}
@@ -378,6 +392,7 @@ async def test_container_comments_deleted_digest(
     await test_session.commit()
     await generate_year_summary(test_session, 2026)
     assert await feed_references() == {other}
+    assert await fetch_flags("testuser") == ["year-summary-2027"]
 
     # Page itself still has all of them
     response = await request_comments_list(client, "container", container.slug)

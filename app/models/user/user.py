@@ -57,6 +57,9 @@ class User(Base, NeedsSearchUpdateMixin):
         JSONB, server_default="[]"
     )
 
+    # Markers for frontend
+    flags: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+
     email_messages: Mapped[list["EmailMessage"]] = relationship(
         back_populates="user",
     )

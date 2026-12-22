@@ -35,6 +35,7 @@ class UserLinkResponse(CustomModel):
 class UserResponse(CustomModel):
     reference: str = Field(examples=["c773d0bf-1c42-4c18-aec8-1bdd8cb0a434"])
     updated: datetime_pd | None = Field(examples=[1686088809])
+    flags: list[str] = Field(examples=[["year-summary-2026"]])
     created: datetime_pd = Field(examples=[1686088809])
     description: str | None = Field(examples=["Hikka"])
     username: str | None = Field(examples=["hikka"])

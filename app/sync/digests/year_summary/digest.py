@@ -1,4 +1,5 @@
 from app.sync.digests.utils import DateTimeEncoder, save_digests
+from app.common.service.flags import remove_user_flag
 from app.common.utils import kyiv_to_utc, utc_to_kyiv
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,7 @@ from app.database import sessionmanager
 from app.utils import chunkify, utcnow
 from sqlalchemy import select, delete
 from datetime import datetime
+from app import constants
 import json
 
 from .containers import (
@@ -19,7 +21,7 @@ from .containers import (
 
 
 def digest_name(year):
-    return f"year-summary-{year}"
+    return f"{constants.DIGEST_YEAR_SUMMARY}-{year}"
 
 
 # Preview of user who stopped being reader would outlive final run
@@ -37,6 +39,8 @@ async def delete_stale_digests(session: AsyncSession, year: int, user_refs):
                 Digest.user_id.in_(stale),
             )
         )
+
+        await remove_user_flag(session, stale, digest_name(year))
 
 
 async def generate_year_summary(session: AsyncSession, year: int):

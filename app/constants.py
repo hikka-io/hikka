@@ -677,6 +677,9 @@ ARTICLE_CATEGORY_TO_PERMISSION = {
 DIGEST_ACTIVITY = "activity"
 DIGEST_USER_STATS = "user_stats"
 
+# Year is added to the end of name
+DIGEST_YEAR_SUMMARY = "year-summary"
+
 # Pages comment containers belong to
 CONTAINER_YEAR_SUMMARY = "year_summary"
 
