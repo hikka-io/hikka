@@ -112,7 +112,7 @@ async def test_digest_flags(
                 data={},
             )
             for user in [create_test_user, create_dummy_user]
-            for name in ["activity", "year-summary-2026", "year-summary-2027"]
+            for name in ["activity", "year-summary-2025", "year-summary-2026"]
         ]
     )
 
@@ -134,25 +134,24 @@ async def test_digest_flags(
     assert await fetch_flags("testuser") == []
 
     await set_privacy("year-summary-2026", False)
-    await set_privacy("year-summary-2027", False)
 
     # Same value again doesn't duplicate flag
-    await set_privacy("year-summary-2027", False)
+    await set_privacy("year-summary-2026", False)
 
-    # Only year summaries have flags
+    # Only summary of 2026 has flag
+    await set_privacy("year-summary-2025", False)
     await set_privacy("activity", False)
 
-    flags = ["year-summary-2026", "year-summary-2027"]
-    assert await fetch_flags("testuser") == flags
+    assert await fetch_flags("testuser") == ["year-summary-2026"]
 
     response = await request_me(client, get_test_token)
-    assert response.json()["flags"] == flags
+    assert response.json()["flags"] == ["year-summary-2026"]
 
     # Digests of others don't matter
     assert await fetch_flags("dummy") == []
 
-    await set_privacy("year-summary-2026", True)
-    assert await fetch_flags("testuser") == ["year-summary-2027"]
+    await set_privacy("year-summary-2025", True)
+    assert await fetch_flags("testuser") == ["year-summary-2026"]
 
-    await set_privacy("year-summary-2027", True)
+    await set_privacy("year-summary-2026", True)
     assert await fetch_flags("testuser") == []
