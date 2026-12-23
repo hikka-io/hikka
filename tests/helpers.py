@@ -15,6 +15,7 @@ from app.models import (
     CommentContainer,
     SystemTimestamp,
     SyncFailure,
+    AnimeWatch,
     AuthToken,
     UserOAuth,
     Client,
@@ -190,6 +191,32 @@ def history_entry(model, user, target, created, before=None, after=None):
         updated=created,
         used_logs=[],
         data=data,
+    )
+
+
+def watch(user, anime, status, score=0):
+    now = utcnow()
+
+    return AnimeWatch(
+        user_id=user.id,
+        anime_id=anime.id,
+        status=status,
+        score=score,
+        created=now,
+        updated=now,
+    )
+
+
+def read(model, user, content, status, score=0):
+    now = utcnow()
+
+    return model(
+        user_id=user.id,
+        content_id=content.id,
+        status=status,
+        score=score,
+        created=now,
+        updated=now,
     )
 
 

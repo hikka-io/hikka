@@ -1,11 +1,11 @@
 from app.models import Anime, Comment, Genre, Manga, WatchHistory
 from app.models.association import genres_anime_association_table
 from app.sync.digests.year_summary import generate_year_summary
+from app.models import AnimeFavourite, MangaRead, NovelRead
 from app.models import WatchDeleteHistory, Digest, Novel
 from app.models.user.history import ReadMangaHistory
 from app.models.user.history import ReadNovelHistory
 from client_requests import request_comments_write
-from app.models import AnimeFavourite, AnimeWatch
 from client_requests import request_digest
 from app.common.utils import utc_to_kyiv
 from datetime import datetime, timedelta
@@ -62,6 +62,11 @@ async def test_year_summary(
     # Last title completed in March scores highest
     for index, anime in enumerate(anime_list):
         created = datetime(year, 3, 10, 12) + timedelta(minutes=index)
+        score = 10 if index == 20 else 5
+
+        test_session.add(
+            helpers.watch(create_test_user, anime, "completed", score)
+        )
 
         test_session.add(
             WatchHistory(
@@ -74,7 +79,7 @@ async def test_year_summary(
                     "new_watch": True,
                     "before": {},
                     "after": {
-                        "score": 10 if index == 20 else 5,
+                        "score": score,
                         "status": "completed",
                         "episodes": 1,
                     },
@@ -224,6 +229,17 @@ async def test_year_summary_backfill(
             )
         )
 
+    test_session.add_all(
+        [
+            helpers.watch(create_test_user, anime_list[0], "watching"),
+            helpers.watch(create_test_user, anime_list[1], "watching"),
+            helpers.watch(create_test_user, anime_list[2], "completed"),
+            helpers.watch(create_test_user, anime_list[3], "completed"),
+            helpers.watch(create_test_user, anime_list[4], "completed"),
+            helpers.read(MangaRead, create_test_user, manga, "reading"),
+        ]
+    )
+
     await test_session.commit()
 
     await generate_year_summary(test_session, year)
@@ -270,18 +286,27 @@ async def test_year_summary_top_fallback(
     for anime in anime_list:
         anime.duration = 24
 
-    # Score, episodes and status of first six titles
+    # History score, list score, episodes and status of first six titles
+    # List score wins over score set in history
     watch_updates = [
-        (9, 1, "completed"),
-        (4, 12, "completed"),
-        (0, 1, "completed"),
-        (0, 10, "completed"),
-        (0, 5, "completed"),
-        (0, 11, "watching"),
+        (9, 7, 1, "completed"),
+        (4, 4, 12, "completed"),
+        (0, 0, 1, "completed"),
+        (0, 0, 10, "completed"),
+        (0, 0, 5, "completed"),
+        (0, 0, 11, "watching"),
     ]
 
-    for index, (score, episodes, watch_status) in enumerate(watch_updates):
+    for index, (score, list_score, episodes, watch_status) in enumerate(
+        watch_updates
+    ):
         created = datetime(year, 1, 5 + index, 12)
+
+        test_session.add(
+            helpers.watch(
+                create_test_user, anime_list[index], watch_status, list_score
+            )
+        )
 
         test_session.add(
             WatchHistory(
@@ -300,18 +325,6 @@ async def test_year_summary_top_fallback(
                 },
             )
         )
-
-    # List score wins over score set in history
-    test_session.add(
-        AnimeWatch(
-            user_id=create_test_user.id,
-            anime_id=anime_list[0].id,
-            status="completed",
-            score=7,
-            created=utcnow(),
-            updated=utcnow(),
-        )
-    )
 
     # Removed favourite doesn't count
     for index, deleted in [(2, False), (4, True)]:
@@ -367,7 +380,7 @@ async def test_year_summary_list_changes(
     for anime in anime_list:
         anime.duration = 24
 
-    deleted, readded, corrected, scored, unknown = anime_list[:5]
+    deleted, unlisted, readded, corrected, scored, unknown = anime_list[:6]
 
     test_session.add_all(
         [
@@ -381,6 +394,14 @@ async def test_year_summary_list_changes(
             ),
             helpers.history_entry(
                 WatchDeleteHistory, user, deleted, datetime(year, 2, 1, 12)
+            ),
+            # Same for title missing from list without delete in history
+            helpers.history_entry(
+                WatchHistory,
+                user,
+                unlisted,
+                datetime(year, 1, 7, 12),
+                after={"status": "completed", "episodes": 4},
             ),
             # Only progress after title came back counts
             helpers.history_entry(
@@ -448,6 +469,10 @@ async def test_year_summary_list_changes(
                 before={"episodes": 1},
                 after={"episodes": 2},
             ),
+            helpers.watch(user, readded, "completed"),
+            helpers.watch(user, corrected, "watching"),
+            helpers.watch(user, scored, "completed", 8),
+            helpers.watch(user, unknown, "watching"),
         ]
     )
 
@@ -531,6 +556,9 @@ async def test_year_summary_reading_and_batches(
                 datetime(year, 1, 8, 12),
                 after={"status": "watching", "episodes": 5},
             ),
+            helpers.read(MangaRead, user, manga, "reading"),
+            helpers.read(NovelRead, user, novel, "reading"),
+            helpers.watch(create_dummy_user, anime, "watching"),
         ]
     )
 

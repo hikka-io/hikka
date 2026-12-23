@@ -1,7 +1,6 @@
 from .hikka import count_completions, summarize_hikka, hikka_block, new_totals
 from .popularity import find_gem_candidates, find_gem_cutoffs, summarize_gems
 from .franchises import fetch_franchise_parts, completed_franchises
-from .lists import fetch_list_counts, count_list_users, fetch_lists
 from .backfill import find_backfill_records, find_backfill_days
 from .persona import summarize_personas, find_traits, is_ranked
 from .genres import fetch_genres, fetch_title_genres
@@ -34,6 +33,13 @@ from .community import (
     fetch_votes_given,
     fetch_partners,
     fetch_follows,
+)
+
+from .lists import (
+    fetch_list_counts,
+    count_list_users,
+    drop_unlisted,
+    fetch_lists,
 )
 
 
@@ -170,6 +176,8 @@ class YearStatsGenerator:
         )
 
         lists = await fetch_lists(self.session, user_ids)
+        drop_unlisted(users, lists)
+
         since = await self.fetch_since(user_ids)
         authors, persons = await fetch_authors(self.session, titles)
         backfill_days = find_backfill_days(history, backfill)

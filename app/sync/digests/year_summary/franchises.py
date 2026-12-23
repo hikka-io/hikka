@@ -2,7 +2,7 @@ from .titles import content_models, ids_chunk_size, title_info, title_ref
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload
 from . import constants as summary_constants
-from .lists import list_entry, list_score
+from .lists import list_entry
 from sqlalchemy import select, or_
 from collections import Counter
 from app.utils import chunkify
@@ -75,16 +75,23 @@ async def fetch_franchise_parts(session: AsyncSession, franchise_ids):
     return parts
 
 
-# Named after earliest TV anime, otherwise after earliest part
-def franchise_name(franchise_parts):
-    for title in franchise_parts:
-        if (
-            title["content_type"] == "anime"
-            and title["media_type"] == constants.MEDIA_TYPE_TV
-        ):
-            return title_ref(title)
+# Named after earliest TV anime in user's list, otherwise after earliest part
+# Completed title gives name when none of its franchise parts are in list
+def franchise_name(entries, completed_title):
+    listed = [
+        entry
+        for entry in entries
+        if entry["state"] != summary_constants.PART_OUTSIDE
+    ]
 
-    return title_ref(franchise_parts[0])
+    for entry in listed:
+        if (
+            entry["title"]["content_type"] == "anime"
+            and entry["media_type"] == constants.MEDIA_TYPE_TV
+        ):
+            return entry["title"]
+
+    return listed[0]["title"] if listed else title_ref(completed_title)
 
 
 # User's state of every part, score and status come from list
@@ -99,7 +106,6 @@ def summarize_parts(franchise_parts, user_list, completed_now):
 
         if title_key in completed_now:
             part_state = summary_constants.PART_NEW
-            score = list_score(user_list, completed_now[title_key])
 
         elif entry and entry["status"] == summary_constants.COMPLETED:
             part_state = summary_constants.PART_EARLIER
@@ -167,29 +173,30 @@ def summarize_franchises(states, user_list, parts):
         if state["title"]["franchise_id"]:
             minutes[state["title"]["franchise_id"]] += state["minutes"]
 
-    franchise_ids = []
+    # First title completed in each franchise
+    first_completed = {}
 
     for state in sorted(
         completed_now.values(), key=lambda state: state["complete_time"]
     ):
         franchise_id = state["title"]["franchise_id"]
 
-        if franchise_id in parts and franchise_id not in franchise_ids:
-            franchise_ids.append(franchise_id)
+        if franchise_id in parts:
+            first_completed.setdefault(franchise_id, state["title"])
 
-    if not franchise_ids:
+    if not first_completed:
         return None
 
     rows = []
 
-    for franchise_id in franchise_ids:
+    for franchise_id, completed_title in first_completed.items():
         entries = summarize_parts(parts[franchise_id], user_list, completed_now)
 
         states_count = Counter(entry["state"] for entry in entries)
 
         rows.append(
             {
-                "name": franchise_name(parts[franchise_id]),
+                "name": franchise_name(entries, completed_title),
                 "done": states_count[summary_constants.PART_NEW]
                 + states_count[summary_constants.PART_EARLIER],
                 "new": states_count[summary_constants.PART_NEW],

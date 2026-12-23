@@ -16,7 +16,6 @@ def new_user():
 def new_title(title):
     return {
         "title": title,
-        "status": None,
         "statuses": set(),
         "score": None,
         "first_time": None,
@@ -74,20 +73,16 @@ def apply_entry(state, entry, backfill):
     if state["first_time"] is None:
         state["first_time"] = entry.created
 
-    # Rows without status keep the one title already had
-    if status is not None:
-        # Only first completion counts, rewatches don't repeat it
-        if (
-            status == summary_constants.COMPLETED
-            and before.get("status") != summary_constants.COMPLETED
-            and state["complete_time"] is None
-        ):
-            state["complete_time"] = entry.created
+    # Only first completion counts, rewatches don't repeat it
+    if (
+        status == summary_constants.COMPLETED
+        and before.get("status") != summary_constants.COMPLETED
+        and state["complete_time"] is None
+    ):
+        state["complete_time"] = entry.created
 
-        if status in summary_constants.TRACKED_STATUSES:
-            state["statuses"].add(status)
-
-        state["status"] = status
+    if status in summary_constants.TRACKED_STATUSES:
+        state["statuses"].add(status)
 
     if after.get("score") is not None:
         state["score"] = after["score"]

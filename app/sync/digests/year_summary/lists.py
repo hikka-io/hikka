@@ -60,6 +60,18 @@ async def fetch_lists(session: AsyncSession, user_ids):
     return lists
 
 
+# History alone can't tell that title was removed from list
+def drop_unlisted(users, lists):
+    for user_ref, user in users.items():
+        user_list = lists.get(user_ref, {})
+
+        user["titles"] = {
+            key: state
+            for key, state in user["titles"].items()
+            if key in user_list
+        }
+
+
 def list_entry(user_list, title):
     return user_list.get(title_key(title))
 
@@ -109,15 +121,12 @@ def list_count(list_counts, title):
     return list_counts.get(title_key(title), 0)
 
 
-# Score from list, replayed score if title is no longer there
 def list_score(user_list, state):
-    entry = list_entry(user_list, state["title"])
-    return entry["score"] if entry else state["score"] or 0
+    return list_entry(user_list, state["title"])["score"]
 
 
 def list_status(user_list, state):
-    entry = list_entry(user_list, state["title"])
-    return entry["status"] if entry else state["status"]
+    return list_entry(user_list, state["title"])["status"]
 
 
 def count_planned(user_list):

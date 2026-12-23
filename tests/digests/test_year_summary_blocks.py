@@ -1,8 +1,8 @@
-from app.models import AnimeWatch, MangaRead, AuthorRole, MangaAuthor
 from app.models import Anime, Manga, Novel, Genre, Person, Company
 from app.models.association import genres_anime_association_table
 from app.sync.digests.year_summary import generate_year_summary
 from app.models import WatchHistory, CompanyAnime, Franchise
+from app.models import MangaRead, AuthorRole, MangaAuthor
 from app.models.user.history import ReadMangaHistory
 from app.sync.digests.utils import DateTimeEncoder
 from client_requests import request_digest
@@ -27,32 +27,6 @@ async def year_digest(client, user, token, year):
 
     assert response.status_code == status.HTTP_200_OK
     return response.json()["data"]
-
-
-def watch(user, anime, watch_status, score=0):
-    now = utcnow()
-
-    return AnimeWatch(
-        user_id=user.id,
-        anime_id=anime.id,
-        status=watch_status,
-        score=score,
-        created=now,
-        updated=now,
-    )
-
-
-def read(user, manga, read_status, score=0):
-    now = utcnow()
-
-    return MangaRead(
-        user_id=user.id,
-        content_id=manga.id,
-        status=read_status,
-        score=score,
-        created=now,
-        updated=now,
-    )
 
 
 async def test_year_summary_activity_and_highlights(
@@ -153,13 +127,13 @@ async def test_year_summary_activity_and_highlights(
                 datetime(year, 12, 1, 12),
                 after={"status": "completed", "score": 5, "episodes": 1},
             ),
-            watch(user, anime_list[0], "completed", 10),
-            watch(user, anime_list[1], "completed", 10),
-            watch(user, anime_list[2], "watching"),
-            watch(user, anime_list[3], "completed", 5),
-            watch(user, anime_list[4], "planned"),
-            read(user, manga_list[0], "completed", 8),
-            read(user, manga_list[1], "planned"),
+            helpers.watch(user, anime_list[0], "completed", 10),
+            helpers.watch(user, anime_list[1], "completed", 10),
+            helpers.watch(user, anime_list[2], "watching"),
+            helpers.watch(user, anime_list[3], "completed", 5),
+            helpers.watch(user, anime_list[4], "planned"),
+            helpers.read(MangaRead, user, manga_list[0], "completed", 8),
+            helpers.read(MangaRead, user, manga_list[1], "planned"),
         ]
     )
 
@@ -361,11 +335,11 @@ async def test_year_summary_reading_and_taste(
                 datetime(year, 4, 2, 12),
                 after={"status": "completed", "score": 9, "chapters": 10},
             ),
-            watch(user, anime_list[0], "completed", 9),
-            watch(user, anime_list[1], "completed", 7),
-            watch(user, anime_list[2], "planned"),
-            read(user, manga_list[0], "reading"),
-            read(user, manga_list[1], "completed", 9),
+            helpers.watch(user, anime_list[0], "completed", 9),
+            helpers.watch(user, anime_list[1], "completed", 7),
+            helpers.watch(user, anime_list[2], "planned"),
+            helpers.read(MangaRead, user, manga_list[0], "reading"),
+            helpers.read(MangaRead, user, manga_list[1], "completed", 9),
         ]
     )
 
@@ -512,12 +486,12 @@ async def test_year_summary_franchises(
                 datetime(year, 3, 2, 12),
                 after={"status": "completed", "episodes": 10},
             ),
-            watch(user, anime_list[0], "completed", 8),
-            watch(user, anime_list[2], "completed", 9),
-            watch(user, anime_list[3], "planned"),
-            watch(user, anime_list[4], "completed"),
-            watch(user, anime_list[6], "planned"),
-            watch(user, anime_list[7], "completed"),
+            helpers.watch(user, anime_list[0], "completed", 8),
+            helpers.watch(user, anime_list[2], "completed", 9),
+            helpers.watch(user, anime_list[3], "planned"),
+            helpers.watch(user, anime_list[4], "completed"),
+            helpers.watch(user, anime_list[6], "planned"),
+            helpers.watch(user, anime_list[7], "completed"),
         ]
     )
 
@@ -566,3 +540,74 @@ async def test_year_summary_franchises(
         (anime_list[3].slug, "h", 0, "planned"),
         (anime_list[7].slug, "e", 0, None),
     ]
+
+
+async def test_year_summary_franchise_names(
+    client,
+    aggregator_anime,
+    create_test_user,
+    get_test_token,
+    test_session,
+):
+    year = utc_to_kyiv(utcnow()).year
+    user = create_test_user
+
+    anime_list = list(
+        await test_session.scalars(select(Anime).order_by(Anime.slug.asc()))
+    )
+
+    franchises = [
+        Franchise(content_id=str(uuid4()), updated=utcnow()) for _ in range(3)
+    ]
+
+    test_session.add_all(franchises)
+    await test_session.flush()
+
+    # First part of every franchise isn't in list
+    for index, (franchise, release_year, media_type) in enumerate(
+        [
+            (franchises[0], 2001, "tv"),
+            (franchises[0], 2002, "movie"),
+            (franchises[0], 2003, "tv"),
+            (franchises[1], 2001, "tv"),
+            (franchises[1], 2002, "movie"),
+            (franchises[2], 2001, "tv"),
+            (franchises[2], 2002, "special"),
+        ]
+    ):
+        anime = anime_list[index]
+        anime.franchise_id = franchise.id
+        anime.media_type = media_type
+        anime.year = release_year
+        anime.status = "finished"
+        anime.start_date = None
+
+    for index in [1, 2, 4, 6]:
+        test_session.add_all(
+            [
+                helpers.history_entry(
+                    WatchHistory,
+                    user,
+                    anime_list[index],
+                    datetime(year, 3, 1 + index, 12),
+                    after={"status": "completed", "episodes": 1},
+                ),
+                helpers.watch(user, anime_list[index], "completed"),
+            ]
+        )
+
+    await test_session.commit()
+
+    await generate_year_summary(test_session, year)
+
+    data = await year_digest(client, user, get_test_token, year)
+    data_franchises = data["taste"]["franchises"]
+
+    # TV anime from list, then other part from list, then completed special
+    assert {row["name"]["slug"] for row in data_franchises["list"]} == {
+        anime_list[2].slug,
+        anime_list[4].slug,
+        anime_list[6].slug,
+    }
+
+    assert data_franchises["largest"]["name"]["slug"] == anime_list[2].slug

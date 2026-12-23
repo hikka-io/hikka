@@ -433,6 +433,7 @@ async def test_year_summary_reviews(
             watch_entry(user, anime, datetime(year, 1, 2, 12))
             for anime in anime_list[:6]
         ]
+        + [helpers.watch(user, anime, "watching") for anime in anime_list[:6]]
     )
 
     await test_session.flush()
