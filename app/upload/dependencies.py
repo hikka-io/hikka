@@ -61,12 +61,23 @@ async def validate_upload_rate_limit(
 
 
 async def validate_upload_file(
-    upload_type: UploadTypeEnum, file: UploadFile = File()
+    upload_type: UploadTypeEnum,
+    file: UploadFile = File(),
+    user: User = Depends(validate_upload_rate_limit),
 ) -> UploadMetadata:
+    max_size = 2 * 1024 * 1024  # 2mb
+
+    # Admins can attach bigger images to articles
+    if (
+        upload_type == constants.UPLOAD_ATTACHMENT
+        and user.role == constants.ROLE_ADMIN
+    ):
+        max_size = 10 * 1024 * 1024  # 10mb
+
     # TODO: we probably need to reduce file size here
     if (
         not file.size  # Empty file is not something we want to have
-        or file.size > 2 * 1024 * 1024  # 2mb
+        or file.size > max_size
     ):
         raise Abort("upload", "bad-size")
 

@@ -35,7 +35,7 @@ server {
     server_name api.hikka.io;
     listen 80;
 
-    client_max_body_size 2M;
+    client_max_body_size 11M;
 
     location / {
         limit_req zone=ip burst=10 delay=10;
