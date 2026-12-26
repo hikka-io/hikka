@@ -27,6 +27,7 @@ from .oauth import request_oauth_url
 
 from .user import request_user_activity
 from .user import request_user_stats
+from .user import request_user_ui
 from .user import request_profile
 from .user import request_me_ui
 from .user import request_me
@@ -185,6 +186,7 @@ __all__ = [
     # =========== user ===========
     "request_user_activity",
     "request_user_stats",
+    "request_user_ui",
     "request_profile",
     "request_me_ui",
     "request_me",

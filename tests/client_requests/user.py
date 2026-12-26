@@ -12,6 +12,10 @@ def request_me_ui(client, token):
     )
 
 
+def request_user_ui(client, username):
+    return client.get(f"/user/{username}/ui")
+
+
 def request_profile(client, username):
     return client.get(f"/user/{username}")
 
