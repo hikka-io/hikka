@@ -36,15 +36,24 @@ async def save_characters(session, data):
         if character_data["content_id"] in characters_cache:
             character = characters_cache[character_data["content_id"]]
 
+            # Users can edit names so we only fill missing one
+            fill_name_ja = bool(
+                not character.name_ja and character_data["name_ja"]
+            )
+
             # We only skip if there is nothing to update
             if all(
                 [
                     character.updated == updated,
                     character.favorites == character_data["favorites"],
+                    fill_name_ja is False,
                     new_image is False,
                 ]
             ):
                 continue
+
+            if fill_name_ja:
+                character.name_ja = character_data["name_ja"]
 
             character.favorites = character_data["favorites"]
             character.needs_search_update = True

@@ -57,3 +57,59 @@ async def test_import_characters(test_session, aggregator_characters):
 
     assert character.favorites == 85961
     assert character.image_id == image_id
+
+
+async def test_import_characters_missing_name(
+    test_session, aggregator_characters
+):
+    data = await helpers.load_json("tests/data/characters.json")
+    entries = [entry for entry in data["list"] if entry["name_ja"]][:4]
+    content_ids = [entry["content_id"] for entry in entries]
+
+    # Missing, empty and edited names, last one is missing upstream as well
+    names = [None, "", "Edited name", None]
+    entries[3]["name_ja"] = None
+
+    await test_session.execute(
+        update(Character).values(needs_search_update=False)
+    )
+
+    for content_id, name_ja in zip(content_ids, names):
+        await test_session.execute(
+            update(Character)
+            .filter(Character.content_id == content_id)
+            .values(name_ja=name_ja, name_en="Edited name")
+        )
+
+    await test_session.commit()
+
+    # Nothing else has changed upstream, updated is the same too
+    await aggregator.save_characters(test_session, data["list"])
+
+    test_session.expire_all()
+
+    cache = await test_session.scalars(
+        select(Character).filter(Character.content_id.in_(content_ids))
+    )
+
+    characters = {entry.content_id: entry for entry in cache}
+    result = [characters[content_id] for content_id in content_ids]
+
+    assert [character.name_ja for character in result] == [
+        entries[0]["name_ja"],
+        entries[1]["name_ja"],
+        "Edited name",
+        None,
+    ]
+
+    # English names are never touched
+    assert {character.name_en for character in result} == {"Edited name"}
+
+    # Only filled characters go back to search
+    flagged = await test_session.scalars(
+        select(Character.content_id).filter(
+            Character.needs_search_update == True  # noqa: E712
+        )
+    )
+
+    assert set(flagged.all()) == set(content_ids[:2])
