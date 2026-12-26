@@ -2,6 +2,7 @@ from pydantic import Field, field_validator
 from app.schemas import CustomModel
 from collections import defaultdict
 from typing import Literal
+from app import constants
 from enum import Enum
 
 from app.common.schemas.feed import (
@@ -18,6 +19,14 @@ TitleLanguage = Literal["title_ua", "title_en", "title_ja"]
 NameLanguage = Literal["name_ua", "name_en", "name_native"]
 UIEffect = Literal["snowfall", "sakura"]
 BackdropStyle = Literal["none", "glow"]
+FavouritesTab = Literal[
+    constants.CONTENT_COLLECTION,
+    constants.CONTENT_CHARACTER,
+    constants.CONTENT_PERSON,
+    constants.CONTENT_ANIME,
+    constants.CONTENT_MANGA,
+    constants.CONTENT_NOVEL,
+]
 
 
 class UIWidgetEnum(str, Enum):
@@ -150,6 +159,7 @@ class UIPreferences(CustomModel):
     score: Literal["mal", "native"] | None = None
     title_language: TitleLanguage | None = None
     name_language: NameLanguage | None = None
+    favourites_tab: FavouritesTab | None = None
     effect: UIEffect | None = None
     show_nsfw: bool = False
     overlay: bool = True
