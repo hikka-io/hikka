@@ -25,6 +25,8 @@ from .ranking import update_ranking
 
 from .pipeline.actions import update_pipeline
 
+from .moderation import update_moderation
+
 from .sitemap import update_sitemap
 
 from .weights import update_weights
@@ -65,6 +67,7 @@ __all__ = [
     "digest_user_stats",
     "aggregator_people",
     "aggregator_genres",
+    "update_moderation",
     "update_aggregator",
     "aggregator_anime",
     "aggregator_manga",
